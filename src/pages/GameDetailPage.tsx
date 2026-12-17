@@ -290,18 +290,13 @@ export default function GameDetailPage() {
         </section>
       )}
 
-      {/* Metacritic link */}
+      {/* Rating badge */}
       {display.showMetacritic && game.metacritic && (
         <section className="mt-6">
-          <a
-            href={game.metacritic.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-white/5 px-3 py-2 text-xs text-white/60 transition hover:bg-white/10 hover:text-white"
-          >
-            <ExternalLink className="h-3.5 w-3.5" />
+          <span className="inline-flex items-center gap-1.5 rounded-lg bg-white/5 px-3 py-2 text-xs text-white/70">
+            <Star className="h-3.5 w-3.5 fill-current text-steam-blue" />
             Metacritic · {game.metacritic.score}/100
-          </a>
+          </span>
         </section>
       )}
 

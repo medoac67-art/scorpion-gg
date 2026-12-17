@@ -64,24 +64,25 @@ async function fetchProvider(provider: ResourceProvider): Promise<ResourceDownlo
   if (!res.ok) throw new Error(`${provider.label}: HTTP ${res.status}`)
   const data: unknown = await res.json()
   const entries = parsePayload(data)
-  return entries
-    .map((e) => {
-      if (!e || typeof e !== 'object') return null
-      const title = String(e.title ?? e.name ?? '').trim()
-      const uris = extractUris(e)
-      if (!title || uris.length === 0) return null
-      const rawId = e.steam_appid ?? e.appid
-      const parsedId = rawId !== undefined ? Number(rawId) : NaN
-      return {
-        title,
-        uris,
-        uploadDate: e.uploadDate ? String(e.uploadDate) : undefined,
-        fileSize: e.fileSize ? String(e.fileSize) : undefined,
-        provider: provider.label,
-        steamAppId: Number.isFinite(parsedId) && parsedId > 0 ? parsedId : undefined,
-      } satisfies ResourceDownload
-    })
-    .filter((x): x is ResourceDownload => x !== null)
+  const out: ResourceDownload[] = []
+  for (const e of entries) {
+    if (!e || typeof e !== 'object') continue
+    const title = String(e.title ?? e.name ?? '').trim()
+    const uris = extractUris(e)
+    if (!title || uris.length === 0) continue
+    const rawId = e.steam_appid ?? e.appid
+    const parsedId = rawId !== undefined ? Number(rawId) : NaN
+    const item: ResourceDownload = {
+      title,
+      uris,
+      provider: provider.label,
+    }
+    if (e.uploadDate) item.uploadDate = String(e.uploadDate)
+    if (e.fileSize) item.fileSize = String(e.fileSize)
+    if (Number.isFinite(parsedId) && parsedId > 0) item.steamAppId = parsedId
+    out.push(item)
+  }
+  return out
 }
 
 const cache = new Map<string, { at: number; value: ResourceDownload[] }>()
