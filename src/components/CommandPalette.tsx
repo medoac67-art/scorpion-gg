@@ -1,29 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { STEAM_FEATURED_GAMES, matchesGameQuery, steamCapsuleUrl } from '../lib/steamApi'
-import { useSettings } from '../store/useSettings'
-import { formatUsdCents } from '../lib/currency'
-import { isRtlLang } from '../lib/i18n'
-import { Dices, Heart, Search, Settings2, Store, Sun, Moon, X } from 'lucide-react'
-
-function MiniThumb({ src, fallback, alt }: { src: string; fallback: string; alt: string }) {
-  const [stage, setStage] = useState<0 | 1 | 2>(0)
-  if (stage === 2) {
-    return (
-      <div className="flex h-10 w-16 shrink-0 items-center justify-center rounded bg-steam-card text-[9px] font-bold text-white/30">
-        GG
-      </div>
-    )
-  }
-  return (
-    <img
-      src={stage === 0 ? src : fallback}
-      alt={alt}
-      onError={() => setStage((s) => (s === 0 ? 1 : 2))}
-      className="h-10 w-16 shrink-0 rounded object-cover"
-    />
-  )
-}
+import { Search, X, LoaderCircle, ArrowRight } from 'lucide-react'
+import { useCatalog } from '../store/useCatalog'
+import { expandSearchAliases, searchSteamLive } from '../lib/steamApi'
+import type { SteamGame } from '../types/steam'
 
 export default function CommandPalette({
   open,
@@ -33,167 +13,190 @@ export default function CommandPalette({
   onClose: () => void
 }) {
   const [query, setQuery] = useState('')
+  const [liveResults, setLiveResults] = useState<SteamGame[]>([])
+  const [searchingLive, setSearchingLive] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
   const navigate = useNavigate()
-  const site = useSettings((s) => s.site)
-  const setSite = useSettings((s) => s.setSite)
-  const currency = site.currency ?? 'USD'
-  const isAr = isRtlLang(site.language)
+  const games = useCatalog((s) => s.games)
+  const mergeGames = useCatalog((s) => s.mergeGames)
 
+  // Lock background page scroll strictly while modal is open
   useEffect(() => {
     if (!open) return
-    setQuery('')
     const prevOverflow = document.body.style.overflow
+    const prevOverscroll = document.documentElement.style.overscrollBehavior
     document.body.style.overflow = 'hidden'
+    document.documentElement.style.overscrollBehavior = 'none'
     const timer = setTimeout(() => inputRef.current?.focus(), 20)
     return () => {
       clearTimeout(timer)
       document.body.style.overflow = prevOverflow
+      document.documentElement.style.overscrollBehavior = prevOverscroll
     }
   }, [open])
 
-  const matches = useMemo(() => {
-    const q = query.trim()
-    if (!q) return STEAM_FEATURED_GAMES.slice(0, 6)
-    return STEAM_FEATURED_GAMES.filter((g) => matchesGameQuery(g, q)).slice(0, 8)
-  }, [query])
+  // Escape closes
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open, onClose])
+
+  // Live Steam search with debounce
+  useEffect(() => {
+    if (!open) return
+    const trimmed = query.trim()
+    if (trimmed.length < 2) {
+      setLiveResults([])
+      setSearchingLive(false)
+      return
+    }
+    let cancelled = false
+    setSearchingLive(true)
+    const timer = setTimeout(async () => {
+      const variants = expandSearchAliases(trimmed)
+      const fetched = await Promise.all(variants.slice(0, 2).map((v) => searchSteamLive(v)))
+      if (cancelled) return
+      const map = new Map<number, SteamGame>()
+      for (const batch of fetched) {
+        for (const item of batch) {
+          if (!map.has(item.steam_appid)) map.set(item.steam_appid, item)
+        }
+      }
+      const list = Array.from(map.values())
+      if (list.length > 0) mergeGames(list)
+      setLiveResults(list)
+      setSearchingLive(false)
+    }, 320)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
+  }, [query, open, mergeGames])
+
+  const localResults = useMemo(() => {
+    const trimmed = query.trim()
+    if (!trimmed) return games.slice(0, 12)
+    const variants = expandSearchAliases(trimmed)
+    const out: SteamGame[] = []
+    for (const g of games) {
+      const name = g.name.toLowerCase()
+      const matched = variants.some((v) => name.includes(v))
+      if (matched) {
+        out.push(g)
+        if (out.length >= 40) break
+      }
+    }
+    return out
+  }, [query, games])
+
+  const combinedResults = useMemo(() => {
+    const map = new Map<number, SteamGame>()
+    for (const g of localResults) map.set(g.steam_appid, g)
+    for (const g of liveResults) {
+      if (!map.has(g.steam_appid)) map.set(g.steam_appid, g)
+    }
+    return Array.from(map.values()).slice(0, 50)
+  }, [localResults, liveResults])
 
   if (!open) return null
 
-  const go = (path: string) => {
-    navigate(path)
+  const openGame = (appid: number) => {
     onClose()
+    setQuery('')
+    navigate(`/games/${appid}`)
   }
 
-  const pickRandom = () => {
-    const g = STEAM_FEATURED_GAMES[Math.floor(Math.random() * STEAM_FEATURED_GAMES.length)]
-    go(`/games/${g.steam_appid}`)
-  }
-
-  const toggleMode = () => {
-    setSite({ colorMode: site.colorMode === 'light' ? 'dark' : 'light' })
+  const submitAll = () => {
+    const q = query.trim()
     onClose()
+    navigate(q ? `/?q=${encodeURIComponent(q)}` : '/')
+    setQuery('')
   }
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center overflow-hidden overscroll-none bg-black/75 p-4 backdrop-blur-sm"
-      onClick={onClose}
+      className="fixed inset-0 z-[100] flex items-start justify-center bg-black/70 p-4 pt-16 backdrop-blur-sm"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose()
+      }}
       onWheel={(e) => e.stopPropagation()}
     >
-      <div
-        className="page-enter w-full max-w-2xl overflow-hidden rounded-2xl border border-white/15 bg-steam-dark shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center gap-2.5 border-b border-white/10 px-4 py-3">
-          <Search className="h-4 w-4 shrink-0 text-steam-blue" />
+      <div className="flex max-h-[75vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-white/10 bg-steam-dark shadow-2xl">
+        <div className="flex items-center gap-3 border-b border-white/10 px-4 py-3">
+          <Search className="h-5 w-5 shrink-0 text-steam-blue" />
           <input
             ref={inputRef}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={isAr ? 'ابحث عن لعبة (مثال: GTA)...' : 'Search games (e.g. GTA)...'}
-            className="w-full bg-transparent text-sm text-white outline-none placeholder:text-white/40"
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') submitAll()
+            }}
+            placeholder="Search all Steam games (e.g. GTA, Elden Ring, Cyberpunk)..."
+            className="flex-1 bg-transparent text-sm text-white outline-none placeholder:text-white/35"
           />
+          {searchingLive && <LoaderCircle className="h-4 w-4 animate-spin text-steam-blue" />}
           <button
             type="button"
             onClick={onClose}
-            className="rounded-md p-1 text-white/40 transition hover:bg-white/10 hover:text-white"
-            aria-label="Close"
+            className="rounded-lg p-1 text-white/40 transition hover:bg-white/10 hover:text-white"
+            aria-label="Close search"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="overflow-hidden p-3">
-          <div className="mb-2.5 flex flex-wrap gap-1.5">
-            <button
-              type="button"
-              onClick={() => go('/')}
-              className="flex items-center gap-1 rounded-md bg-white/5 px-2.5 py-1 text-xs text-white/70 transition hover:bg-steam-accent/20 hover:text-white"
-            >
-              <Store className="h-3.5 w-3.5" /> {isAr ? 'المتجر' : 'Store'}
-            </button>
-            <button
-              type="button"
-              onClick={() => go('/wishlist')}
-              className="flex items-center gap-1 rounded-md bg-white/5 px-2.5 py-1 text-xs text-white/70 transition hover:bg-steam-accent/20 hover:text-white"
-            >
-              <Heart className="h-3.5 w-3.5" /> {isAr ? 'المفضلة' : 'Wishlist'}
-            </button>
-            <button
-              type="button"
-              onClick={() => go('/settings')}
-              className="flex items-center gap-1 rounded-md bg-white/5 px-2.5 py-1 text-xs text-white/70 transition hover:bg-steam-accent/20 hover:text-white"
-            >
-              <Settings2 className="h-3.5 w-3.5" /> {isAr ? 'الإعدادات' : 'Settings'}
-            </button>
-            <button
-              type="button"
-              onClick={pickRandom}
-              className="flex items-center gap-1 rounded-md bg-white/5 px-2.5 py-1 text-xs text-white/70 transition hover:bg-steam-accent/20 hover:text-white"
-            >
-              <Dices className="h-3.5 w-3.5" /> {isAr ? 'لعبة عشوائية' : 'Random Game'}
-            </button>
-            <button
-              type="button"
-              onClick={toggleMode}
-              className="flex items-center gap-1 rounded-md bg-white/5 px-2.5 py-1 text-xs text-white/70 transition hover:bg-steam-accent/20 hover:text-white"
-            >
-              {site.colorMode === 'light' ? (
-                <Moon className="h-3.5 w-3.5" />
-              ) : (
-                <Sun className="h-3.5 w-3.5" />
-              )}
-              {site.colorMode === 'light' ? (isAr ? 'الداكن' : 'Dark') : isAr ? 'الفاتح' : 'Light'}
-            </button>
-          </div>
-
-          <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-white/35">
-            {isAr ? `النتائج (${matches.length})` : `Results (${matches.length})`}
-          </p>
-
-          {matches.length > 0 ? (
-            <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-              {matches.map((g) => (
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
+          {combinedResults.length > 0 ? (
+            <div className="space-y-1">
+              {combinedResults.map((g) => (
                 <button
                   key={g.steam_appid}
                   type="button"
-                  onClick={() => go(`/games/${g.steam_appid}`)}
-                  className="flex w-full items-center gap-2.5 rounded-lg bg-white/[0.03] p-2 text-start transition hover:bg-white/10"
+                  onClick={() => openGame(g.steam_appid)}
+                  className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left transition hover:bg-white/10"
                 >
-                  <MiniThumb
+                  <img
                     src={g.header_image}
-                    fallback={steamCapsuleUrl(g.steam_appid)}
                     alt={g.name}
+                    loading="lazy"
+                    className="h-10 w-20 shrink-0 rounded bg-steam-bg object-cover"
+                    onError={(e) => {
+                      ;(e.currentTarget as HTMLImageElement).style.opacity = '0.2'
+                    }}
                   />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-xs font-semibold text-white">{g.name}</p>
-                    <p className="truncate text-[10px] text-white/40">
-                      {g.genres.slice(0, 2).map((x) => x.description).join(' · ')}
+                    <p className="truncate text-sm font-medium text-white">{g.name}</p>
+                    <p className="text-[11px] text-white/40">
+                      AppID {g.steam_appid}
+                      {g.is_free
+                        ? ' · Free'
+                        : g.price_overview
+                          ? ` · ${g.price_overview.display}`
+                          : ''}
                     </p>
                   </div>
-                  <span className="shrink-0 text-[11px] font-bold text-steam-blue">
-                    {g.is_free
-                      ? isAr
-                        ? 'مجانية'
-                        : 'Free'
-                      : g.price_overview
-                        ? formatUsdCents(g.price_overview.final, currency)
-                        : ''}
-                  </span>
+                  <ArrowRight className="h-4 w-4 shrink-0 text-white/25" />
                 </button>
               ))}
             </div>
           ) : (
-            <p className="py-8 text-center text-xs text-white/40">
-              {isAr ? 'ما لقينا حتى نتيجة.' : 'No matching games found.'}
-            </p>
+            <div className="py-12 text-center text-xs text-white/40">
+              {searchingLive ? 'Searching live Steam store…' : 'No matching games found.'}
+            </div>
           )}
         </div>
 
-        <div className="flex items-center justify-between border-t border-white/10 px-4 py-2 text-[11px] text-white/35">
-          <span>Esc {isAr ? 'للإغلاق' : 'to close'}</span>
-          <span>Ctrl + K</span>
+        <div className="flex items-center justify-between border-t border-white/10 bg-steam-bg/60 px-4 py-2 text-[11px] text-white/40">
+          <span>
+            Showing {combinedResults.length} results · Press <kbd className="rounded bg-white/10 px-1.5 py-0.5 text-white/70">Enter</kbd> to view all
+          </span>
+          <span>
+            <kbd className="rounded bg-white/10 px-1.5 py-0.5 text-white/70">Esc</kbd> to close
+          </span>
         </div>
       </div>
     </div>

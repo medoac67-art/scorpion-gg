@@ -1,30 +1,31 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import type { CurrencyCode } from '../lib/currency'
-import type { Lang } from '../lib/i18n'
 
-export type UiThemeStyle = 'default' | 'steam' | 'apple-glass'
-export type IconPack = 'default' | 'lucide' | 'windows' | 'mac' | 'steamdeck' | 'ubuntu'
+export type ThemeName = 'default' | 'ocean' | 'crimson' | 'forest' | 'cyberpunk' | 'sunset'
+export type CurrencyCode = 'USD' | 'EUR' | 'MAD'
+export type UiScale = 'sm' | 'md' | 'lg'
 
 export interface ResourceProvider {
   id: string
   label: string
   url: string
   enabled: boolean
+  /** True when uploaded from a local .json file and stored in IndexedDB. */
+  isLocal?: boolean
+  entryCount?: number
 }
 
 export interface SettingsState {
   site: {
     siteTitle: string
     tagline: string
-    author: string
     description: string
-    theme: 'default' | 'ocean' | 'crimson' | 'forest' | 'cyberpunk' | 'gold'
-    uiThemeStyle: UiThemeStyle
-    iconPack: IconPack
-    colorMode: 'dark' | 'light'
-    language: Lang
+    theme: ThemeName
+    lightMode: boolean
+    uiScale: UiScale
+    bgGlow: boolean
     currency: CurrencyCode
+    soundFx: boolean
   }
   catalog: {
     sortBy: 'popular' | 'rating' | 'release' | 'name'
@@ -33,38 +34,37 @@ export interface SettingsState {
     showComingSoon: boolean
     minMetacritic: number
     itemsPerPage: number
+    autoLoadFullCatalog: boolean
+    steamApiKey: string
   }
   display: {
     cardView: 'grid' | 'list' | 'compact'
-    uiScale: 'sm' | 'md' | 'lg'
-    bgEffect: 'none' | 'glow' | 'grid'
     showScreenshots: boolean
     showRequirements: boolean
     showMetacritic: boolean
     showRecommendations: boolean
     imageQuality: 'auto' | 'low' | 'high'
-    soundFx: boolean
-    animations: boolean
-    focusMode: boolean
   }
   resources: {
     providers: ResourceProvider[]
   }
+  wishlist: number[]
 }
+
+export const ITEMS_PER_PAGE_OPTIONS = [24, 48, 96, 144, 192, 240, 288] as const
 
 export const DEFAULT_SETTINGS: SettingsState = {
   site: {
     siteTitle: 'Scorpion GG',
-    tagline: 'Discover and browse the finest PC games',
-    author: 'Scorpion GG',
+    tagline: 'Full Steam catalog · fast search · multi-source downloads',
     description:
-      'Browse PC games with prices, ratings, screenshots and system requirements.',
+      'Browse the complete Steam catalog with real-time pagination, smart filtering, specs, and customizable download resources.',
     theme: 'default',
-    uiThemeStyle: 'default',
-    iconPack: 'default',
-    colorMode: 'dark',
-    language: 'en-US',
+    lightMode: false,
+    uiScale: 'md',
+    bgGlow: true,
     currency: 'USD',
+    soundFx: false,
   },
   catalog: {
     sortBy: 'popular',
@@ -73,23 +73,21 @@ export const DEFAULT_SETTINGS: SettingsState = {
     showComingSoon: true,
     minMetacritic: 0,
     itemsPerPage: 96,
+    autoLoadFullCatalog: true,
+    steamApiKey: '',
   },
   display: {
     cardView: 'grid',
-    uiScale: 'md',
-    bgEffect: 'glow',
     showScreenshots: true,
     showRequirements: true,
     showMetacritic: true,
     showRecommendations: true,
     imageQuality: 'auto',
-    soundFx: true,
-    animations: true,
-    focusMode: false,
   },
   resources: {
     providers: [],
   },
+  wishlist: [],
 }
 
 interface SettingsStore extends SettingsState {
@@ -97,10 +95,10 @@ interface SettingsStore extends SettingsState {
   setCatalog: (patch: Partial<SettingsState['catalog']>) => void
   setDisplay: (patch: Partial<SettingsState['display']>) => void
   setResources: (patch: Partial<SettingsState['resources']>) => void
-  importAll: (data: Partial<SettingsState>) => void
-  addProvider: (p: Omit<ResourceProvider, 'id'>) => void
+  addProvider: (p: Omit<ResourceProvider, 'id'>) => string
   updateProvider: (id: string, patch: Partial<ResourceProvider>) => void
   removeProvider: (id: string) => void
+  toggleWishlist: (appid: number) => void
   reset: () => void
 }
 
@@ -111,29 +109,31 @@ export const useSettings = create<SettingsStore>()(
     (set) => ({
       ...DEFAULT_SETTINGS,
       setSite: (patch) => set((s) => ({ ...s, site: { ...s.site, ...patch } })),
-      setCatalog: (patch) => set((s) => ({ ...s, catalog: { ...s.catalog, ...patch } })),
+      setCatalog: (patch) =>
+        set((s) => ({
+          ...s,
+          catalog: {
+            ...s.catalog,
+            ...patch,
+            itemsPerPage:
+              patch.itemsPerPage !== undefined
+                ? Math.min(288, Math.max(12, Number(patch.itemsPerPage) || 96))
+                : s.catalog.itemsPerPage,
+          },
+        })),
       setDisplay: (patch) => set((s) => ({ ...s, display: { ...s.display, ...patch } })),
       setResources: (patch) =>
         set((s) => ({ ...s, resources: { ...s.resources, ...patch } })),
-      importAll: (data) =>
-        set((s) => ({
-          ...s,
-          site: { ...DEFAULT_SETTINGS.site, ...s.site, ...(data.site ?? {}) },
-          catalog: { ...DEFAULT_SETTINGS.catalog, ...s.catalog, ...(data.catalog ?? {}) },
-          display: { ...DEFAULT_SETTINGS.display, ...s.display, ...(data.display ?? {}) },
-          resources: {
-            providers: Array.isArray(data.resources?.providers)
-              ? data.resources.providers
-              : s.resources.providers,
-          },
-        })),
-      addProvider: (p) =>
+      addProvider: (p) => {
+        const id = newId()
         set((s) => ({
           ...s,
           resources: {
-            providers: [...s.resources.providers, { ...p, id: newId() }],
+            providers: [...s.resources.providers, { ...p, id }],
           },
-        })),
+        }))
+        return id
+      },
       updateProvider: (id, patch) =>
         set((s) => ({
           ...s,
@@ -150,10 +150,37 @@ export const useSettings = create<SettingsStore>()(
             providers: s.resources.providers.filter((p) => p.id !== id),
           },
         })),
+      toggleWishlist: (appid) =>
+        set((s) => ({
+          ...s,
+          wishlist: s.wishlist.includes(appid)
+            ? s.wishlist.filter((id) => id !== appid)
+            : [...s.wishlist, appid],
+        })),
       reset: () => set({ ...DEFAULT_SETTINGS }),
     }),
     {
-      name: 'scorpion-gg-settings',
+      name: 'scorpion-gg-settings-v6',
+      merge: (persisted, current) => {
+        const p = (persisted as Partial<SettingsState>) || {}
+        return {
+          ...current,
+          site: { ...current.site, ...(p.site || {}) },
+          catalog: { ...current.catalog, ...(p.catalog || {}) },
+          display: { ...current.display, ...(p.display || {}) },
+          resources: {
+            providers: p.resources?.providers ?? current.resources.providers,
+          },
+          wishlist: Array.isArray(p.wishlist) ? p.wishlist : current.wishlist,
+        }
+      },
     },
   ),
 )
+
+export function formatPrice(usdCents: number, currency: CurrencyCode): string {
+  const usd = usdCents / 100
+  if (currency === 'EUR') return `€${(usd * 0.92).toFixed(2)}`
+  if (currency === 'MAD') return `${Math.round(usd * 9.9)} MAD`
+  return `$${usd.toFixed(2)}`
+}

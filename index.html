@@ -3,38 +3,47 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#171a21" />
-    <link rel="manifest" href="/manifest.json" />
-    <link id="favicon" rel="icon" type="image/png" href="/icons/scorpion-cyan.png" />
-    <link rel="apple-touch-icon" href="/icons/scorpion-cyan.png" />
-    <title>Scorpion GG</title>
+    <title>Scorpion GG v6 — Full Steam Game Catalog</title>
     <meta
       name="description"
-      content="A keyless local catalog of popular PC games with prices, ratings, screenshots and system requirements."
+      content="Scorpion GG v6 — Browse the full Steam catalog with smart search, filters, system requirements and multi-source downloads."
     />
-    <!-- Open Graph / Social Previews (Discord, WhatsApp, X) -->
-    <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="Scorpion GG" />
-    <meta property="og:title" content="Scorpion GG — Modern PC Game Catalog" />
+    <meta property="og:title" content="Scorpion GG v6" />
     <meta
       property="og:description"
-      content="Browse popular PC games, check prices in USD/MAD/EUR, filter by PC specs, and customize with Steam & Apple Glass UI themes."
+      content="Browse thousands of PC games across the full Steam catalog with fast filtering and download sources."
     />
-    <meta property="og:image" content="/icons/scorpion-cyan.png" />
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Scorpion GG — Modern PC Game Catalog" />
-    <meta
-      name="twitter:description"
-      content="Keyless local PC game catalog with 22 languages, icon packs, and custom themes."
-    />
+    <meta property="og:type" content="website" />
+    <style id="nl-hide-style">
+      .nl-wrap,
+      #nl-card,
+      .nl-card,
+      #nl-badge,
+      .nl-badge,
+      #nl-card-close,
+      .nl-prompt,
+      .nl-drop,
+      a[href*="app.netlify.com/drop"],
+      form[action*="app.netlify.com/start"],
+      [aria-label*="Powered by Netlify"],
+      [aria-label*="Build your own site on Netlify"] {
+        display: none !important;
+        visibility: hidden !important;
+        opacity: 0 !important;
+        pointer-events: none !important;
+        width: 0 !important;
+        height: 0 !important;
+        overflow: hidden !important;
+      }
+    </style>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Motiva+Sans:wght@300;400;700&family=Inter:wght@400;500;600;700;800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
       rel="stylesheet"
     />
   </head>
-  <body class="bg-steam-bg text-steam-lightBlue">
+  <body class="bg-[#1b2838] text-[#c7d5e0]">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

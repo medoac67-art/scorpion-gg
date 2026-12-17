@@ -1,142 +1,66 @@
-import { useEffect, useState } from 'react'
-import { Routes, Route, useLocation, Link } from 'react-router-dom'
+import { useEffect } from 'react'
+import { Routes, Route } from 'react-router-dom'
 import Header from './components/Header'
-import AnnouncementBar from './components/AnnouncementBar'
-import CommandPalette from './components/CommandPalette'
-import OnboardingTour from './components/OnboardingTour'
-import ShortcutsModal from './components/ShortcutsModal'
-import BackToTop from './components/BackToTop'
 import HomePage from './pages/HomePage'
 import GameDetailPage from './pages/GameDetailPage'
 import WishlistPage from './pages/WishlistPage'
-import ChangelogPage from './pages/ChangelogPage'
-import AboutPage from './pages/AboutPage'
 import SettingsPage from './pages/SettingsPage'
 import NotFoundPage from './pages/NotFoundPage'
 import { watchAndRemoveNetlifyBadge } from './lib/cleanup'
-import { getThemeIcon } from './lib/themeIcons'
-import { isRtlLang, useT } from './lib/i18n'
+import { useCatalog } from './store/useCatalog'
 import { useSettings } from './store/useSettings'
 
+const THEME_ACCENTS: Record<string, string> = {
+  default: 'rgba(0, 173, 238, 0.12)',
+  ocean: 'rgba(14, 165, 233, 0.14)',
+  crimson: 'rgba(244, 63, 94, 0.14)',
+  forest: 'rgba(16, 185, 129, 0.14)',
+  cyberpunk: 'rgba(168, 85, 247, 0.16)',
+  sunset: 'rgba(245, 158, 11, 0.15)',
+}
+
 export default function App() {
-  const site = useSettings((s) => s.site)
-  const display = useSettings((s) => s.display)
-  const location = useLocation()
-  const t = useT(site.language)
-  const [paletteOpen, setPaletteOpen] = useState(false)
-  const [shortcutsOpen, setShortcutsOpen] = useState(false)
-  const [tourForceOpen, setTourForceOpen] = useState(false)
+  const initCatalog = useCatalog((s) => s.initCatalog)
+  const theme = useSettings((s) => s.site.theme)
+  const bgGlow = useSettings((s) => s.site.bgGlow)
+  const uiScale = useSettings((s) => s.site.uiScale)
+  const siteTitle = useSettings((s) => s.site.siteTitle) || 'Scorpion GG'
 
   useEffect(() => {
+    void initCatalog()
     return watchAndRemoveNetlifyBadge()
-  }, [])
-
-  // Global keyboard shortcuts: Ctrl+K, /, ?, Esc
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null
-      const typing =
-        target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')
-
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault()
-        setPaletteOpen((v) => !v)
-      } else if (e.key === 'Escape') {
-        setPaletteOpen(false)
-        setShortcutsOpen(false)
-      } else if (!typing && e.key === '?') {
-        e.preventDefault()
-        setShortcutsOpen((v) => !v)
-      } else if (!typing && e.key === '/') {
-        const searchEl = document.querySelector<HTMLInputElement>('header input[type="text"], header input:not([type])')
-        if (searchEl) {
-          e.preventDefault()
-          searchEl.focus()
-        }
-      }
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [])
+  }, [initCatalog])
 
   useEffect(() => {
-    const theme = site.theme || 'default'
-    document.documentElement.setAttribute('data-theme', theme)
-    document.documentElement.setAttribute('data-mode', site.colorMode || 'dark')
-    document.documentElement.setAttribute('data-style', site.uiThemeStyle || 'default')
-    const iconHref = getThemeIcon(theme)
-    const favicon = document.querySelector<HTMLLinkElement>('#favicon')
-    if (favicon) favicon.href = iconHref
-    const appleIcon = document.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]')
-    if (appleIcon) appleIcon.href = iconHref
-  }, [site.theme, site.colorMode, site.uiThemeStyle])
+    document.title = `${siteTitle} v6`
+  }, [siteTitle])
 
-  useEffect(() => {
-    document.documentElement.setAttribute('data-animations', (display.animations ?? true) ? 'true' : 'false')
-    document.documentElement.setAttribute('data-focus', (display.focusMode ?? false) ? 'true' : 'false')
-    document.documentElement.setAttribute('data-scale', display.uiScale || 'md')
-    document.documentElement.setAttribute('data-bg', display.bgEffect || 'glow')
-  }, [display.animations, display.focusMode, display.uiScale, display.bgEffect])
-
-  useEffect(() => {
-    const lang = site.language || 'en-US'
-    document.documentElement.lang = lang
-    document.documentElement.dir = isRtlLang(lang) ? 'rtl' : 'ltr'
-  }, [site.language])
-
-  useEffect(() => {
-    document.title = site.siteTitle.trim() || 'Scorpion GG'
-    const metaDesc = document.querySelector('meta[name="description"]')
-    if (metaDesc && site.description) {
-      metaDesc.setAttribute('content', site.description)
-    }
-  }, [site.siteTitle, site.description])
+  const glowColor = THEME_ACCENTS[theme] ?? THEME_ACCENTS.default
+  const scaleClass = uiScale === 'sm' ? 'text-[14px]' : uiScale === 'lg' ? 'text-[17px]' : 'text-[15px]'
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <AnnouncementBar />
-      <Header
-        onOpenCommand={() => setPaletteOpen(true)}
-        onOpenShortcuts={() => setShortcutsOpen(true)}
-      />
-      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
-      <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
-      <OnboardingTour forceOpen={tourForceOpen} onCloseForce={() => setTourForceOpen(false)} />
-      <main key={location.pathname} className="page-enter flex-1">
+    <div
+      className={`flex min-h-screen flex-col ${scaleClass}`}
+      style={
+        bgGlow
+          ? {
+              backgroundImage: `radial-gradient(ellipse 80% 45% at 50% -10%, ${glowColor}, transparent)`,
+            }
+          : undefined
+      }
+    >
+      <Header />
+      <main className="flex-1">
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/games/:appid" element={<GameDetailPage />} />
           <Route path="/wishlist" element={<WishlistPage />} />
-          <Route path="/changelog" element={<ChangelogPage />} />
-          <Route path="/about" element={<AboutPage />} />
-          <Route
-            path="/settings"
-            element={<SettingsPage onReplayTour={() => setTourForceOpen(true)} />}
-          />
+          <Route path="/settings" element={<SettingsPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </main>
-      <BackToTop />
-      <footer className="no-print border-t border-black/30 px-4 py-4 text-center text-xs text-white/35 transition-opacity">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-4 gap-y-1">
-          <span>
-            {site.siteTitle || 'Scorpion GG'}
-            {site.author ? ` · ${t.by} ${site.author}` : ''} · v5.2 · {t.localCatalog}
-          </span>
-          <Link to="/changelog" className="hover:text-steam-blue">
-            {t.changelog}
-          </Link>
-          <Link to="/about" className="hover:text-steam-blue">
-            {t.about}
-          </Link>
-          <button
-            type="button"
-            onClick={() => setShortcutsOpen(true)}
-            className="hover:text-steam-blue"
-          >
-            Shortcuts (?)
-          </button>
-        </div>
+      <footer className="border-t border-black/30 py-4 text-center text-xs text-white/30">
+        {siteTitle} · v6
       </footer>
     </div>
   )

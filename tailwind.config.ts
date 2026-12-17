@@ -6,15 +6,15 @@ export default {
     extend: {
       colors: {
         steam: {
-          dark: 'rgb(var(--color-dark) / <alpha-value>)',
-          bg: 'rgb(var(--color-bg) / <alpha-value>)',
-          card: 'rgb(var(--color-card) / <alpha-value>)',
-          cardHover: 'rgb(var(--color-card-hover) / <alpha-value>)',
-          blue: 'rgb(var(--color-blue) / <alpha-value>)',
-          lightBlue: 'rgb(var(--color-light-blue) / <alpha-value>)',
-          accent: 'rgb(var(--color-accent) / <alpha-value>)',
-          discount: 'rgb(var(--color-discount) / <alpha-value>)',
-          discountText: 'rgb(var(--color-discount-text) / <alpha-value>)',
+          dark: '#171a21',
+          bg: '#1b2838',
+          card: '#2a475e',
+          cardHover: '#316282',
+          blue: '#66c0f4',
+          lightBlue: '#c7d5e0',
+          accent: '#00adee',
+          discount: '#4c6b22',
+          discountText: '#a4d007',
         },
       },
       fontFamily: {

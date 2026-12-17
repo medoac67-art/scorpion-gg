@@ -1,13 +1,22 @@
-import { useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { useSettings } from '../store/useSettings'
-import type { IconPack, SettingsState, UiThemeStyle } from '../store/useSettings'
-import { useLibrary } from '../store/useLibrary'
-import type { GpuTier } from '../lib/specCheck'
-import { getThemeIcon } from '../lib/themeIcons'
-import { LANGUAGE_OPTIONS, isRtlLang, useT } from '../lib/i18n'
-import BrandIcon from '../components/BrandIcon'
-import { playThemeSound, playToggleSound } from '../lib/soundFx'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
+import {
+  ITEMS_PER_PAGE_OPTIONS,
+  useSettings,
+  type CurrencyCode,
+  type SettingsState,
+  type ThemeName,
+  type UiScale,
+} from '../store/useSettings'
+import { useCatalog } from '../store/useCatalog'
+import {
+  clearAllResourceCaches,
+  fetchProvider,
+  getProviderStatus,
+  removeProviderAndCache,
+  saveLocalResourceFile,
+  type ProviderStatus,
+} from '../lib/resources'
 import {
   Settings2,
   Info,
@@ -17,12 +26,14 @@ import {
   Link2,
   Plus,
   Trash2,
-  Cpu,
-  Download,
   Upload,
+  RefreshCw,
+  CheckCircle2,
+  AlertTriangle,
+  LoaderCircle,
 } from 'lucide-react'
 
-type SectionKey = 'site' | 'catalog' | 'display' | 'pcspecs' | 'resources'
+type SectionKey = 'site' | 'catalog' | 'display' | 'resources'
 
 function SectionCard({
   icon,
@@ -43,7 +54,7 @@ function SectionCard({
         </div>
         <div>
           <h2 className="text-sm font-bold text-white">{title}</h2>
-          <p className="text-xs text-white/40">{desc}</p>
+          <p className="text-xs text-white/45">{desc}</p>
         </div>
       </div>
       <div className="space-y-4">{children}</div>
@@ -62,9 +73,9 @@ function Field({
 }) {
   return (
     <div>
-      <label className="mb-1 block text-xs font-medium text-white/50">{label}</label>
+      <label className="mb-1 block text-xs font-medium text-white/60">{label}</label>
       {children}
-      {hint && <p className="mt-1 text-[11px] text-white/30">{hint}</p>}
+      {hint && <p className="mt-1 text-[11px] text-white/35">{hint}</p>}
     </div>
   )
 }
@@ -83,8 +94,8 @@ function Toggle({
   return (
     <div className="flex items-start justify-between gap-3">
       <div>
-        <p className="text-xs font-medium text-white/70">{label}</p>
-        {hint && <p className="mt-0.5 text-[11px] text-white/30">{hint}</p>}
+        <p className="text-xs font-medium text-white/75">{label}</p>
+        {hint && <p className="mt-0.5 text-[11px] text-white/35">{hint}</p>}
       </div>
       <button
         type="button"
@@ -110,150 +121,159 @@ const inputClass =
 const selectClass =
   'rounded-lg border border-white/10 bg-steam-bg px-3 py-2 text-sm text-white outline-none focus:border-steam-blue/60'
 
-export default function SettingsPage({ onReplayTour }: { onReplayTour?: () => void }) {
+export default function SettingsPage() {
   const settings = useSettings()
-  const library = useLibrary()
-  const t = useT(settings.site.language)
-  const fileInputRef = useRef<HTMLInputElement>(null)
+  const catalogGames = useCatalog((s) => s.games)
+  const hydrating = useCatalog((s) => s.hydrating)
+  const progressText = useCatalog((s) => s.progressText)
+  const syncFullCatalog = useCatalog((s) => s.syncFullCatalog)
 
-  const [section, setSection] = useState<SectionKey>('site')
+  const [params] = useSearchParams()
+  const initialTab = params.get('tab')
+  const [section, setSection] = useState<SectionKey>(
+    initialTab === 'resources' || initialTab === 'catalog' || initialTab === 'display'
+      ? initialTab
+      : 'site',
+  )
   const [saved, setSaved] = useState(false)
-  const [resetDone, setResetDone] = useState(false)
   const [newLabel, setNewLabel] = useState('')
   const [newUrl, setNewUrl] = useState('')
-  const [urlError, setUrlError] = useState<string | null>(null)
-  const [backupMsg, setBackupMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
+  const [resourceMsg, setResourceMsg] = useState<string | null>(null)
+  const [providerStatuses, setProviderStatuses] = useState<Record<string, ProviderStatus>>({})
+  const [uploading, setUploading] = useState(false)
+  const fileInputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    const next: Record<string, ProviderStatus> = {}
+    for (const p of settings.resources.providers) {
+      const s = getProviderStatus(p.id)
+      if (s) next[p.id] = s
+    }
+    setProviderStatuses(next)
+  }, [settings.resources.providers])
 
   const TABS: { key: SectionKey; label: string; icon: React.ReactNode }[] = [
     { key: 'site', label: 'Site', icon: <Info className="h-4 w-4" /> },
     { key: 'catalog', label: 'Catalog', icon: <Gamepad2 className="h-4 w-4" /> },
     { key: 'display', label: 'Display', icon: <Monitor className="h-4 w-4" /> },
-    { key: 'pcspecs', label: t.pcSpecsTab, icon: <Cpu className="h-4 w-4" /> },
     { key: 'resources', label: 'Resources', icon: <Link2 className="h-4 w-4" /> },
   ]
+
+  const testProvider = async (id: string) => {
+    const provider = useSettings.getState().resources.providers.find((p) => p.id === id)
+    if (!provider) return
+    setProviderStatuses((prev) => ({
+      ...prev,
+      [id]: {
+        providerId: id,
+        label: provider.label,
+        url: provider.url,
+        status: 'loading',
+        count: prev[id]?.count ?? 0,
+      },
+    }))
+    try {
+      const entries = await fetchProvider(provider, true)
+      const st = getProviderStatus(id)
+      setProviderStatuses((prev) => ({
+        ...prev,
+        [id]: st ?? {
+          providerId: id,
+          label: provider.label,
+          url: provider.url,
+          status: 'ok',
+          count: entries.length,
+        },
+      }))
+    } catch (err) {
+      setProviderStatuses((prev) => ({
+        ...prev,
+        [id]: {
+          providerId: id,
+          label: provider.label,
+          url: provider.url,
+          status: 'error',
+          count: 0,
+          error: err instanceof Error ? err.message : 'Failed to load',
+        },
+      }))
+    }
+  }
 
   const addProvider = () => {
     const rawUrl = newUrl.trim()
     if (!rawUrl) return
-    setUrlError(null)
     const url = /^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`
-    let parsed: URL
-    try {
-      parsed = new URL(url)
-      if (!parsed.hostname || !parsed.hostname.includes('.')) {
-        setUrlError('Please enter a valid URL (e.g. https://example.com/games.json).')
-        return
+    let label = newLabel.trim()
+    if (!label) {
+      try {
+        label = new URL(url).host
+      } catch {
+        label = 'Custom Resource'
       }
-    } catch {
-      setUrlError('Please enter a valid URL (e.g. https://example.com/games.json).')
-      return
     }
-    const label = newLabel.trim() || parsed.host
-    settings.addProvider({ label, url: parsed.toString(), enabled: true })
+    const id = settings.addProvider({ label, url, enabled: true })
     setNewLabel('')
     setNewUrl('')
+    setResourceMsg(`Added “${label}”. Syncing feed…`)
+    void testProvider(id)
   }
 
-  const exportBackup = () => {
-    const payload = {
-      app: 'scorpion-gg',
-      version: 1,
-      settings: {
-        site: settings.site,
-        catalog: settings.catalog,
-        display: settings.display,
-        resources: settings.resources,
-      },
-      library: {
-        wishlist: library.wishlist,
-        pcSpecs: library.pcSpecs,
-      },
-    }
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = 'scorpion-gg-backup.json'
-    a.click()
-    URL.revokeObjectURL(url)
-  }
-
-  const importBackup = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-    setBackupMsg(null)
-    const reader = new FileReader()
-    reader.onload = () => {
+  const handleFileUpload = async (files: FileList | null) => {
+    if (!files || files.length === 0) return
+    setUploading(true)
+    setResourceMsg(null)
+    const results: string[] = []
+    for (const file of Array.from(files)) {
       try {
-        const parsed = JSON.parse(String(reader.result))
-        if (!parsed || typeof parsed !== 'object') throw new Error('Invalid')
-        if (parsed.settings && typeof parsed.settings === 'object') {
-          settings.importAll(parsed.settings)
-        }
-        if (parsed.library && typeof parsed.library === 'object') {
-          if (Array.isArray(parsed.library.wishlist)) {
-            library.setWishlist(parsed.library.wishlist)
-          }
-          if (parsed.library.pcSpecs && typeof parsed.library.pcSpecs === 'object') {
-            library.setPcSpecs(parsed.library.pcSpecs)
-          }
-        }
-        setBackupMsg({ type: 'ok', text: t.backupImported })
-      } catch {
-        setBackupMsg({ type: 'err', text: t.backupError })
-      } finally {
-        if (fileInputRef.current) fileInputRef.current.value = ''
+        const res = await saveLocalResourceFile(file)
+        results.push(`✓ ${res.label}: ${res.count.toLocaleString()} entries`)
+        const st = getProviderStatus(res.id)
+        if (st) setProviderStatuses((prev) => ({ ...prev, [res.id]: st }))
+      } catch (err) {
+        results.push(`✗ ${file.name}: ${err instanceof Error ? err.message : 'Invalid JSON'}`)
       }
     }
-    reader.readAsText(file)
+    setResourceMsg(results.join(' · '))
+    setUploading(false)
+    if (fileInputRef.current) fileInputRef.current.value = ''
   }
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-6">
-      <div className="mb-5 flex items-center justify-between gap-2">
+      <div className="mb-5 flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Settings2 className="h-5 w-5 text-steam-blue" />
-          <h1 className="text-lg font-bold text-white">{t.settings}</h1>
+          <h1 className="text-lg font-bold text-white">Settings · v6</h1>
         </div>
-        <div className="flex items-center gap-2">
-          {onReplayTour && (
-            <button
-              type="button"
-              onClick={onReplayTour}
-              className="rounded-lg border border-white/10 bg-steam-dark px-3 py-1.5 text-xs font-medium text-steam-blue transition hover:border-steam-blue/50"
-            >
-              Tour
-            </button>
-          )}
         <button
           type="button"
           onClick={() => {
             settings.reset()
-            setResetDone(true)
-            setTimeout(() => setResetDone(false), 1500)
+            setSaved(true)
+            setTimeout(() => setSaved(false), 1500)
           }}
-          className="flex items-center gap-1.5 rounded-lg bg-white/5 px-3 py-1.5 text-xs font-medium text-white/50 transition hover:bg-white/10 hover:text-white"
+          className="flex items-center gap-1.5 rounded-lg bg-white/5 px-3 py-1.5 text-xs font-medium text-white/55 transition hover:bg-white/10 hover:text-white"
         >
           <RotateCcw className="h-3.5 w-3.5" />
-          {resetDone ? t.resetDone : t.resetDefaults}
+          {saved ? 'Reset!' : 'Reset defaults'}
         </button>
-        </div>
       </div>
 
-      <div className="mb-4 flex gap-1 overflow-x-auto rounded-lg bg-steam-dark p-1">
-        {TABS.map((tItem) => (
+      <div className="mb-4 flex gap-1 rounded-lg bg-steam-dark p-1">
+        {TABS.map((t) => (
           <button
-            key={tItem.key}
+            key={t.key}
             type="button"
-            onClick={() => setSection(tItem.key)}
-            className={`flex flex-1 shrink-0 items-center justify-center gap-1.5 rounded-md px-2.5 py-2 text-xs font-medium transition ${
-              section === tItem.key
+            onClick={() => setSection(t.key)}
+            className={`flex flex-1 items-center justify-center gap-1.5 rounded-md px-2 py-2 text-xs font-medium transition ${
+              section === t.key
                 ? 'bg-steam-accent/20 text-steam-blue'
-                : 'text-white/40 hover:text-white/70'
+                : 'text-white/45 hover:text-white/80'
             }`}
           >
-            {tItem.icon}
-            <span className="hidden sm:inline">{tItem.label}</span>
+            {t.icon}
+            <span className="hidden sm:inline">{t.label}</span>
           </button>
         ))}
       </div>
@@ -270,185 +290,104 @@ export default function SettingsPage({ onReplayTour }: { onReplayTour?: () => vo
           <SectionCard
             icon={<Info className="h-5 w-5" />}
             title="Site Settings"
-            desc="Site identity, language, theme and SEO metadata"
+            desc="Identity, currency, theme and interface preferences"
           >
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Field label={isRtlLang(settings.site.language) ? 'الوضع (Dark / Light)' : 'Appearance Mode'}>
-                <div className="grid grid-cols-2 gap-2">
-                  {(['dark', 'light'] as const).map((mode) => (
-                    <button
-                      key={mode}
-                      type="button"
-                      onClick={() => {
-                        settings.setSite({ colorMode: mode })
-                        playToggleSound(mode === 'light')
-                      }}
-                      className={`rounded-lg border px-3 py-2 text-xs font-semibold capitalize transition ${
-                        (settings.site.colorMode ?? 'dark') === mode
-                          ? 'border-steam-blue bg-steam-accent/15 text-steam-blue'
-                          : 'border-white/10 text-white/50 hover:border-white/30'
-                      }`}
-                    >
-                      {mode === 'dark' ? (isRtlLang(settings.site.language) ? 'داكن' : 'Dark') : (isRtlLang(settings.site.language) ? 'فاتح' : 'Light')}
-                    </button>
-                  ))}
-                </div>
-              </Field>
-              <Field label={isRtlLang(settings.site.language) ? 'العملة (Currency)' : 'Currency'}>
-                <select
-                  className={`${selectClass} w-full`}
-                  value={settings.site.currency ?? 'USD'}
-                  onChange={(e) =>
-                    settings.setSite({
-                      currency: e.target.value as SettingsState['site']['currency'],
-                    })
-                  }
-                >
-                  <option value="USD">USD ($)</option>
-                  <option value="MAD">MAD (الدرهم المغربي)</option>
-                  <option value="EUR">EUR (€)</option>
-                </select>
-              </Field>
-            </div>
-            <Field label={isRtlLang(settings.site.language) ? 'اللغة واللهجة (22 لغة)' : 'Language & Dialect (22 options)'}>
-              <select
-                className={`${selectClass} w-full`}
-                value={settings.site.language}
-                onChange={(e) =>
-                  settings.setSite({ language: e.target.value as SettingsState['site']['language'] })
-                }
-              >
-                {LANGUAGE_OPTIONS.map((opt) => (
-                  <option key={opt.code} value={opt.code}>
-                    {opt.label}{opt.rtl ? ' (RTL)' : ''}
-                  </option>
-                ))}
-              </select>
-            </Field>
-
-            <Field label={isRtlLang(settings.site.language) ? 'ستايل الواجهة (UI Theme Style)' : 'UI Theme Style'}>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                {(
-                  [
-                    { key: 'default', label: 'Scorpion Default' },
-                    { key: 'steam', label: 'Steam Theme' },
-                    { key: 'apple-glass', label: 'Apple Glass UI' },
-                  ] as { key: UiThemeStyle; label: string }[]
-                ).map((st) => (
-                  <button
-                    key={st.key}
-                    type="button"
-                    onClick={() => {
-                      settings.setSite({ uiThemeStyle: st.key })
-                      playThemeSound()
-                    }}
-                    className={`rounded-lg border px-3 py-2.5 text-xs font-semibold transition ${
-                      (settings.site.uiThemeStyle ?? 'default') === st.key
-                        ? 'border-steam-blue bg-steam-accent/15 text-steam-blue'
-                        : 'border-white/10 text-white/60 hover:border-white/30'
-                    }`}
-                  >
-                    {st.label}
-                  </button>
-                ))}
-              </div>
-            </Field>
-
-            <Field label={isRtlLang(settings.site.language) ? 'حزمة الأيقونات (Icon Pack)' : 'Icon Pack'}>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                {(
-                  [
-                    { key: 'default', label: 'Default' },
-                    { key: 'lucide', label: 'Lucide' },
-                    { key: 'windows', label: 'Windows' },
-                    { key: 'mac', label: 'macOS' },
-                    { key: 'steamdeck', label: 'Steam Deck' },
-                    { key: 'ubuntu', label: 'Ubuntu' },
-                  ] as { key: IconPack; label: string }[]
-                ).map((pk) => (
-                  <button
-                    key={pk.key}
-                    type="button"
-                    onClick={() => {
-                      settings.setSite({ iconPack: pk.key })
-                      playToggleSound(true)
-                    }}
-                    className={`flex items-center justify-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition ${
-                      (settings.site.iconPack ?? 'default') === pk.key
-                        ? 'border-steam-blue bg-steam-accent/15 text-steam-blue'
-                        : 'border-white/10 text-white/60 hover:border-white/30'
-                    }`}
-                  >
-                    <BrandIcon pack={pk.key} theme={settings.site.theme} size="sm" />
-                    {pk.label}
-                  </button>
-                ))}
-              </div>
-            </Field>
-            <Field label="Site Title" hint="Shown in the header and browser tab">
+            <Field label="Site Title">
               <input
                 className={inputClass}
                 value={settings.site.siteTitle}
                 onChange={(e) => settings.setSite({ siteTitle: e.target.value })}
               />
             </Field>
-            <Field label="Tagline" hint="Subtitle under the store hero">
+            <Field label="Tagline">
               <input
                 className={inputClass}
                 value={settings.site.tagline}
                 onChange={(e) => settings.setSite({ tagline: e.target.value })}
               />
             </Field>
-            <Field label="Author">
-              <input
-                className={inputClass}
-                value={settings.site.author}
-                onChange={(e) => settings.setSite({ author: e.target.value })}
-              />
-            </Field>
-            <Field label="Description" hint="Used for SEO metadata">
-              <textarea
-                rows={3}
-                className={`${inputClass} resize-none`}
-                value={settings.site.description}
-                onChange={(e) => settings.setSite({ description: e.target.value })}
-              />
-            </Field>
-            <Field label="Color Theme" hint="Header logo and browser favicon update automatically">
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                {(['default', 'ocean', 'crimson', 'forest', 'cyberpunk', 'gold'] as const).map((theme) => (
-                  <button
-                    key={theme}
-                    type="button"
-                    onClick={() => {
-                      settings.setSite({ theme })
-                      playThemeSound()
-                    }}
-                    className={`flex items-center justify-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium capitalize transition ${
-                      settings.site.theme === theme
-                        ? 'border-steam-blue bg-steam-accent/15 text-steam-blue'
-                        : 'border-white/10 text-white/50 hover:border-white/30'
-                    }`}
-                  >
-                    <img
-                      src={getThemeIcon(theme)}
-                      alt=""
-                      className="h-5 w-5 rounded object-cover"
-                    />
-                    {theme}
-                  </button>
-                ))}
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Currency">
+                <select
+                  className={`${selectClass} w-full`}
+                  value={settings.site.currency}
+                  onChange={(e) =>
+                    settings.setSite({ currency: e.target.value as CurrencyCode })
+                  }
+                >
+                  <option value="USD">USD ($)</option>
+                  <option value="EUR">EUR (€)</option>
+                  <option value="MAD">MAD (Moroccan Dirham)</option>
+                </select>
+              </Field>
+              <Field label="UI Scale">
+                <select
+                  className={`${selectClass} w-full`}
+                  value={settings.site.uiScale}
+                  onChange={(e) =>
+                    settings.setSite({ uiScale: e.target.value as UiScale })
+                  }
+                >
+                  <option value="sm">Compact</option>
+                  <option value="md">Default</option>
+                  <option value="lg">Large</option>
+                </select>
+              </Field>
+            </div>
+            <Field label="Color Theme">
+              <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+                {(['default', 'ocean', 'crimson', 'forest', 'cyberpunk', 'sunset'] as ThemeName[]).map(
+                  (theme) => (
+                    <button
+                      key={theme}
+                      type="button"
+                      onClick={() => settings.setSite({ theme })}
+                      className={`rounded-lg border px-2 py-2 text-xs font-medium capitalize transition ${
+                        settings.site.theme === theme
+                          ? 'border-steam-blue bg-steam-accent/15 text-steam-blue'
+                          : 'border-white/10 text-white/55 hover:border-white/30'
+                      }`}
+                    >
+                      {theme}
+                    </button>
+                  ),
+                )}
               </div>
             </Field>
+            <Toggle
+              label="Background subtle glow"
+              checked={settings.site.bgGlow}
+              onChange={(v) => settings.setSite({ bgGlow: v })}
+            />
           </SectionCard>
         )}
 
         {section === 'catalog' && (
           <SectionCard
             icon={<Gamepad2 className="h-5 w-5" />}
-            title="Catalog Settings"
-            desc="Defaults for browsing the game library"
+            title="Full Steam Catalog"
+            desc="Control pagination size (up to 288 games per page) and live Steam API sync"
           >
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-steam-blue/20 bg-steam-blue/5 p-3">
+              <div>
+                <p className="text-xs font-semibold text-white">
+                  {catalogGames.length.toLocaleString()} games indexed
+                </p>
+                <p className="text-[11px] text-white/50">
+                  {progressText || 'Ready to sync full Steam API catalog'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => void syncFullCatalog(true)}
+                disabled={hydrating}
+                className="flex items-center gap-1.5 rounded-lg bg-steam-accent px-3 py-2 text-xs font-semibold text-white transition hover:bg-steam-blue disabled:opacity-50"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${hydrating ? 'animate-spin' : ''}`} />
+                {hydrating ? 'Syncing…' : 'Sync All Games'}
+              </button>
+            </div>
+
             <div className="grid grid-cols-2 gap-3">
               <Field label="Default Sort">
                 <select
@@ -460,73 +399,56 @@ export default function SettingsPage({ onReplayTour }: { onReplayTour?: () => vo
                     })
                   }
                 >
-                  <option value="popular">{t.sortPopular}</option>
-                  <option value="rating">{t.sortRating}</option>
-                  <option value="release">{t.sortRelease}</option>
-                  <option value="name">{t.sortName}</option>
+                  <option value="popular">Most Popular</option>
+                  <option value="rating">Top Rated</option>
+                  <option value="release">Newest</option>
+                  <option value="name">Name (A–Z)</option>
                 </select>
               </Field>
-              <Field label="Default Platform">
+              <Field label="Items Per Page" hint="Max 288 games per page">
                 <select
                   className={`${selectClass} w-full`}
-                  value={settings.catalog.defaultPlatform}
+                  value={settings.catalog.itemsPerPage}
                   onChange={(e) =>
                     settings.setCatalog({
-                      defaultPlatform: e.target.value as SettingsState['catalog']['defaultPlatform'],
+                      itemsPerPage: Number(e.target.value),
                     })
                   }
                 >
-                  <option value="all">{t.allPlatforms}</option>
-                  <option value="windows">Windows</option>
-                  <option value="mac">macOS</option>
-                  <option value="linux">Linux</option>
-                  <option value="free">{t.freeToPlay}</option>
+                  {ITEMS_PER_PAGE_OPTIONS.map((opt) => (
+                    <option key={opt} value={opt}>
+                      {opt} games / page
+                    </option>
+                  ))}
                 </select>
               </Field>
             </div>
-            <Field label="Items Per Page" hint="Max 288 games per page">
-              <select
-                className={`${selectClass} w-full`}
-                value={settings.catalog.itemsPerPage}
-                onChange={(e) =>
-                  settings.setCatalog({
-                    itemsPerPage: Number(e.target.value),
-                  })
-                }
-              >
-                <option value="24">24</option>
-                <option value="48">48</option>
-                <option value="72">72</option>
-                <option value="96">96</option>
-                <option value="144">144</option>
-                <option value="192">192</option>
-                <option value="288">288</option>
-              </select>
-            </Field>
+
             <Field
-              label="Minimum Metacritic Score"
-              hint="Games below this score are hidden from the catalog"
+              label="Optional Steam Web API Key"
+              hint="Enables paginated IStoreService/GetAppList/v1 pulls for even faster full-catalog indexing."
             >
               <input
-                type="range"
-                min={0}
-                max={100}
-                step={5}
-                value={settings.catalog.minMetacritic}
-                onChange={(e) => settings.setCatalog({ minMetacritic: Number(e.target.value) })}
-                className="w-full accent-steam-blue"
+                type="password"
+                className={inputClass}
+                placeholder="Leave blank to use keyless sync"
+                value={settings.catalog.steamApiKey}
+                onChange={(e) => settings.setCatalog({ steamApiKey: e.target.value })}
               />
-              <p className="mt-1 text-xs text-white/40">≥ {settings.catalog.minMetacritic}</p>
             </Field>
+
+            <Toggle
+              label="Auto-load full Steam catalog on visit"
+              checked={settings.catalog.autoLoadFullCatalog}
+              onChange={(v) => settings.setCatalog({ autoLoadFullCatalog: v })}
+            />
             <Toggle
               label="Show Free to Play games"
-              hint="Hide or show free titles in the catalog"
               checked={settings.catalog.showFreeGames}
               onChange={(v) => settings.setCatalog({ showFreeGames: v })}
             />
             <Toggle
               label="Show Coming Soon titles"
-              hint="Include unreleased games in listings"
               checked={settings.catalog.showComingSoon}
               onChange={(v) => settings.setCatalog({ showComingSoon: v })}
             />
@@ -537,77 +459,8 @@ export default function SettingsPage({ onReplayTour }: { onReplayTour?: () => vo
           <SectionCard
             icon={<Monitor className="h-5 w-5" />}
             title="Display Settings"
-            desc="How the game cards and detail pages look"
+            desc="Control what metadata shows on game cards and detail pages"
           >
-            <div className="grid grid-cols-3 gap-2">
-              {(['grid', 'list', 'compact'] as const).map((view) => (
-                <button
-                  key={view}
-                  type="button"
-                  onClick={() => settings.setDisplay({ cardView: view })}
-                  className={`rounded-lg border px-3 py-2 text-xs font-medium capitalize transition ${
-                    settings.display.cardView === view
-                      ? 'border-steam-blue bg-steam-accent/15 text-steam-blue'
-                      : 'border-white/10 text-white/50 hover:border-white/30'
-                  }`}
-                >
-                  {view}
-                </button>
-              ))}
-            </div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Field label={isRtlLang(settings.site.language) ? 'حجم الواجهة (UI Scale)' : 'UI Scale'}>
-                <div className="grid grid-cols-3 gap-2">
-                  {(['sm', 'md', 'lg'] as const).map((sc) => (
-                    <button
-                      key={sc}
-                      type="button"
-                      onClick={() => settings.setDisplay({ uiScale: sc })}
-                      className={`rounded-lg border px-2 py-2 text-xs font-semibold uppercase transition ${
-                        (settings.display.uiScale ?? 'md') === sc
-                          ? 'border-steam-blue bg-steam-accent/15 text-steam-blue'
-                          : 'border-white/10 text-white/50 hover:border-white/30'
-                      }`}
-                    >
-                      {sc}
-                    </button>
-                  ))}
-                </div>
-              </Field>
-              <Field label={isRtlLang(settings.site.language) ? 'تأثير الخلفية' : 'Background Effect'}>
-                <div className="grid grid-cols-3 gap-2">
-                  {(['none', 'glow', 'grid'] as const).map((fx) => (
-                    <button
-                      key={fx}
-                      type="button"
-                      onClick={() => settings.setDisplay({ bgEffect: fx })}
-                      className={`rounded-lg border px-2 py-2 text-xs font-semibold capitalize transition ${
-                        (settings.display.bgEffect ?? 'glow') === fx
-                          ? 'border-steam-blue bg-steam-accent/15 text-steam-blue'
-                          : 'border-white/10 text-white/50 hover:border-white/30'
-                      }`}
-                    >
-                      {fx}
-                    </button>
-                  ))}
-                </div>
-              </Field>
-            </div>
-            <Field label="Image Quality">
-              <select
-                className={`${selectClass} w-full`}
-                value={settings.display.imageQuality}
-                onChange={(e) =>
-                  settings.setDisplay({
-                    imageQuality: e.target.value as SettingsState['display']['imageQuality'],
-                  })
-                }
-              >
-                <option value="auto">Auto (browser decides)</option>
-                <option value="low">Low bandwidth</option>
-                <option value="high">Full resolution</option>
-              </select>
-            </Field>
             <Toggle
               label="Show screenshots on detail pages"
               checked={settings.display.showScreenshots}
@@ -619,145 +472,158 @@ export default function SettingsPage({ onReplayTour }: { onReplayTour?: () => vo
               onChange={(v) => settings.setDisplay({ showRequirements: v })}
             />
             <Toggle
-              label="Show Metacritic score badges"
+              label="Show rating badges"
               checked={settings.display.showMetacritic}
               onChange={(v) => settings.setDisplay({ showMetacritic: v })}
             />
             <Toggle
-              label="Show recommendation counts"
+              label="Show review counts"
               checked={settings.display.showRecommendations}
               onChange={(v) => settings.setDisplay({ showRecommendations: v })}
             />
-            <Toggle
-              label={isRtlLang(settings.site.language) ? 'المؤثرات الصوتية الخفيفة (Sound FX)' : 'Sound Effects (Sound FX)'}
-              hint={isRtlLang(settings.site.language) ? 'أصوات ناعمة عند الضغط على القلب أو تبديل الثيم' : 'Subtle audio chimes on heart clicks and theme switches'}
-              checked={settings.display.soundFx ?? true}
-              onChange={(v) => {
-                settings.setDisplay({ soundFx: v })
-                if (v) playToggleSound(true)
-              }}
-            />
-            <Toggle
-              label={isRtlLang(settings.site.language) ? 'الحركات الانتقالية الناعمة' : 'Smooth Animations'}
-              hint={isRtlLang(settings.site.language) ? 'حركات انتقال خفيفة بين الصفحات والأزرار' : 'Subtle fade and slide transitions between pages'}
-              checked={settings.display.animations ?? true}
-              onChange={(v) => {
-                settings.setDisplay({ animations: v })
-                playToggleSound(v)
-              }}
-            />
-            <Toggle
-              label={isRtlLang(settings.site.language) ? 'وضع التركيز (Focus Mode)' : 'Focus Mode'}
-              hint={isRtlLang(settings.site.language) ? 'يخفي السلايدر والعروض باش يبقا غير البحث والألعاب' : 'Hides the hero slider and deals strip for clean browsing'}
-              checked={settings.display.focusMode ?? false}
-              onChange={(v) => {
-                settings.setDisplay({ focusMode: v })
-                playToggleSound(v)
-              }}
-            />
-          </SectionCard>
-        )}
-
-        {section === 'pcspecs' && (
-          <SectionCard
-            icon={<Cpu className="h-5 w-5" />}
-            title={t.pcSpecsTab}
-            desc={t.pcSpecsDesc}
-          >
-            <Field label={t.ramLabel}>
-              <select
-                className={`${selectClass} w-full`}
-                value={library.pcSpecs.ramGb}
-                onChange={(e) => library.setPcSpecs({ ramGb: Number(e.target.value) })}
-              >
-                {[4, 6, 8, 12, 16, 32, 64].map((gb) => (
-                  <option key={gb} value={gb}>
-                    {gb} GB RAM
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label={t.gpuTierLabel}>
-              <select
-                className={`${selectClass} w-full`}
-                value={library.pcSpecs.gpuTier}
-                onChange={(e) => library.setPcSpecs({ gpuTier: e.target.value as GpuTier })}
-              >
-                <option value="low">{t.gpuLow}</option>
-                <option value="mid">{t.gpuMid}</option>
-                <option value="high">{t.gpuHigh}</option>
-                <option value="ultra">{t.gpuUltra}</option>
-              </select>
-            </Field>
           </SectionCard>
         )}
 
         {section === 'resources' && (
           <SectionCard
             icon={<Link2 className="h-5 w-5" />}
-            title="Resources"
-            desc="Add .json file URLs that list game links. You are responsible for the content of these sources."
+            title="Download Resources"
+            desc="Supports Hydra JSON feeds (uris + uriGroups mirrors) via URL or direct local .json upload."
           >
-            <div className="rounded-lg border border-amber-500/20 bg-amber-500/5 p-3 text-xs text-amber-200/80">
-              These resources are entirely your own responsibility. Add only links you own or are
-              authorized to distribute. This app does not host, verify or take ownership of any
-              linked content.
+            {resourceMsg && (
+              <div className="rounded-lg border border-steam-blue/25 bg-steam-blue/10 px-3 py-2 text-xs text-steam-blue">
+                {resourceMsg}
+              </div>
+            )}
+
+            {/* Local JSON import */}
+            <div className="rounded-lg border border-dashed border-steam-blue/40 bg-steam-blue/5 p-4 text-center">
+              <Upload className="mx-auto mb-1.5 h-5 w-5 text-steam-blue" />
+              <p className="text-xs font-medium text-white">
+                Import local .json feed(s) (Zero CORS, instant)
+              </p>
+              <p className="mt-0.5 text-[11px] text-white/45">
+                Upload fitgirl.json, dodi.json, steamrip.json, onlinefix.json or any custom feed
+              </p>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".json,application/json"
+                multiple
+                className="hidden"
+                onChange={(e) => void handleFileUpload(e.target.files)}
+              />
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={uploading}
+                className="mt-3 rounded-lg bg-steam-accent px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-steam-blue disabled:opacity-50"
+              >
+                {uploading ? 'Importing…' : 'Choose JSON file(s)'}
+              </button>
             </div>
 
             {settings.resources.providers.length > 0 && (
               <div className="space-y-2">
-                {settings.resources.providers.map((p) => (
-                  <div
-                    key={p.id}
-                    className="flex items-center gap-3 rounded-lg border border-white/5 bg-steam-bg p-3"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium text-white">{p.label}</p>
-                      <p className="truncate text-xs text-white/40">{p.url}</p>
+                {settings.resources.providers.map((p) => {
+                  const st = providerStatuses[p.id]
+                  return (
+                    <div
+                      key={p.id}
+                      className="rounded-lg border border-white/5 bg-steam-bg p-3"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2">
+                            <p className="truncate text-sm font-medium text-white">{p.label}</p>
+                            {p.isLocal && (
+                              <span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-white/60">
+                                Local
+                              </span>
+                            )}
+                            {st?.status === 'ok' && (
+                              <span className="inline-flex items-center gap-1 text-[10px] text-emerald-300">
+                                <CheckCircle2 className="h-3 w-3" />
+                                {st.count.toLocaleString()} ({st.via})
+                              </span>
+                            )}
+                            {st?.status === 'loading' && (
+                              <LoaderCircle className="h-3.5 w-3.5 animate-spin text-steam-blue" />
+                            )}
+                            {st?.status === 'error' && (
+                              <span className="inline-flex items-center gap-1 text-[10px] text-amber-300">
+                                <AlertTriangle className="h-3 w-3" />
+                                Failed
+                              </span>
+                            )}
+                          </div>
+                          <p className="truncate text-xs text-white/40">{p.url}</p>
+                          {st?.status === 'error' && st.error && (
+                            <p className="mt-1 text-[10px] text-amber-200/80">{st.error}</p>
+                          )}
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => void testProvider(p.id)}
+                          className="shrink-0 rounded-md bg-white/5 p-1.5 text-white/55 transition hover:bg-white/10 hover:text-white"
+                          title="Sync / Test feed"
+                        >
+                          <RefreshCw className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => settings.updateProvider(p.id, { enabled: !p.enabled })}
+                          className={`shrink-0 rounded-md px-2 py-1 text-xs font-medium transition ${
+                            p.enabled
+                              ? 'bg-steam-accent/20 text-steam-blue'
+                              : 'bg-white/5 text-white/35'
+                          }`}
+                        >
+                          {p.enabled ? 'On' : 'Off'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void removeProviderAndCache(p.id)}
+                          className="shrink-0 rounded-md p-1.5 text-white/40 transition hover:bg-red-500/10 hover:text-red-400"
+                          title="Remove"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => settings.updateProvider(p.id, { enabled: !p.enabled })}
-                      className={`shrink-0 rounded-md px-2 py-1 text-xs font-medium transition ${
-                        p.enabled
-                          ? 'bg-steam-accent/20 text-steam-blue'
-                          : 'bg-white/5 text-white/30'
-                      }`}
-                    >
-                      {p.enabled ? 'On' : 'Off'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => settings.removeProvider(p.id)}
-                      className="shrink-0 rounded-md p-1.5 text-white/40 transition hover:bg-red-500/10 hover:text-red-400"
-                      title="Remove"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
-                ))}
+                  )
+                })}
+                <button
+                  type="button"
+                  onClick={() => {
+                    void clearAllResourceCaches().then(() => {
+                      setProviderStatuses({})
+                      setResourceMsg('Cleared cached resource feeds.')
+                    })
+                  }}
+                  className="text-xs text-white/40 hover:text-white/70"
+                >
+                  Clear resource cache
+                </button>
               </div>
             )}
 
             <div className="space-y-2 rounded-lg border border-white/5 bg-steam-bg p-3">
-              <p className="text-xs font-medium text-white/50">Add a new resource</p>
+              <p className="text-xs font-medium text-white/60">Add remote JSON URL</p>
               <input
                 className={inputClass}
-                placeholder="Label (optional)"
+                placeholder="Label (e.g. FitGirl)"
                 value={newLabel}
                 onChange={(e) => setNewLabel(e.target.value)}
               />
               <input
                 className={inputClass}
-                placeholder="https://example.com/games.json"
+                placeholder="https://example.com/sources/fitgirl.json"
                 value={newUrl}
-                onChange={(e) => {
-                  setNewUrl(e.target.value)
-                  if (urlError) setUrlError(null)
-                }}
+                onChange={(e) => setNewUrl(e.target.value)}
                 inputMode="url"
               />
-              {urlError && <p className="text-xs text-red-400">{urlError}</p>}
               <button
                 type="button"
                 onClick={addProvider}
@@ -765,63 +631,21 @@ export default function SettingsPage({ onReplayTour }: { onReplayTour?: () => vo
                 className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-steam-accent px-3 py-2 text-sm font-semibold text-white transition hover:bg-steam-blue disabled:opacity-30"
               >
                 <Plus className="h-4 w-4" />
-                Add resource
+                Add & Test Resource
               </button>
             </div>
           </SectionCard>
         )}
 
-        {/* Export / Import Backup */}
-        <SectionCard
-          icon={<Download className="h-5 w-5" />}
-          title={t.backupTitle}
-          desc={t.backupDesc}
-        >
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={exportBackup}
-              className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-steam-bg px-4 py-2 text-xs font-semibold text-white/80 transition hover:border-steam-blue/50 hover:text-white"
-            >
-              <Download className="h-4 w-4 text-steam-blue" />
-              {t.exportBackup}
-            </button>
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-steam-bg px-4 py-2 text-xs font-semibold text-white/80 transition hover:border-steam-blue/50 hover:text-white"
-            >
-              <Upload className="h-4 w-4 text-steam-blue" />
-              {t.importBackup}
-            </button>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="application/json,.json"
-              onChange={importBackup}
-              className="hidden"
-            />
-          </div>
-          {backupMsg && (
-            <p
-              className={`text-xs ${
-                backupMsg.type === 'ok' ? 'text-emerald-400' : 'text-rose-400'
-              }`}
-            >
-              {backupMsg.text}
-            </p>
-          )}
-        </SectionCard>
-
         <div className="flex items-center justify-between pt-1">
-          <Link to="/" className="text-xs text-white/30 transition hover:text-white/60">
-            ← {t.backToStore}
+          <Link to="/" className="text-xs text-white/35 transition hover:text-white/70">
+            ← Back to store
           </Link>
           <button
             type="submit"
             className="rounded-lg bg-steam-accent px-5 py-2 text-sm font-semibold text-white transition hover:bg-steam-blue"
           >
-            {saved ? t.saved : t.saveSettings}
+            {saved ? 'Saved ✓' : 'Save Settings'}
           </button>
         </div>
       </form>
