@@ -1,9 +1,11 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
-export type ThemeName = 'default' | 'ocean' | 'crimson' | 'forest' | 'cyberpunk' | 'sunset'
+export type ThemeName = 'default' | 'ocean' | 'crimson' | 'forest' | 'cyberpunk' | 'sunset' | 'gold'
+export type IconPack = 'default' | 'scorpion' | 'minimal' | 'cyber' | 'gold' | (string & {})
 export type CurrencyCode = 'USD' | 'EUR' | 'MAD'
 export type UiScale = 'sm' | 'md' | 'lg'
+export type LanguageCode = 'en' | 'ar' | 'fr'
 
 export interface ResourceProvider {
   id: string
@@ -21,6 +23,8 @@ export interface SettingsState {
     tagline: string
     description: string
     theme: ThemeName
+    iconPack: IconPack
+    language: LanguageCode
     lightMode: boolean
     uiScale: UiScale
     bgGlow: boolean
@@ -44,6 +48,7 @@ export interface SettingsState {
     showMetacritic: boolean
     showRecommendations: boolean
     imageQuality: 'auto' | 'low' | 'high'
+    soundFx: boolean
   }
   resources: {
     providers: ResourceProvider[]
@@ -60,6 +65,8 @@ export const DEFAULT_SETTINGS: SettingsState = {
     description:
       'Browse the complete Steam catalog with real-time pagination, smart filtering, specs, and customizable download resources.',
     theme: 'default',
+    iconPack: 'default',
+    language: 'en',
     lightMode: false,
     uiScale: 'md',
     bgGlow: true,
@@ -83,6 +90,7 @@ export const DEFAULT_SETTINGS: SettingsState = {
     showMetacritic: true,
     showRecommendations: true,
     imageQuality: 'auto',
+    soundFx: false,
   },
   resources: {
     providers: [],
