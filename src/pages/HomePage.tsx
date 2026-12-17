@@ -5,7 +5,7 @@ import { useLibrary } from '../store/useLibrary'
 import { checkGameCompatibility } from '../lib/specCheck'
 import { formatUsdCents } from '../lib/currency'
 import type { SearchFilters, SteamGame } from '../types/steam'
-import { STEAM_FEATURED_GAMES } from '../lib/steamApi'
+import { STEAM_FEATURED_GAMES, matchesGameQuery } from '../lib/steamApi'
 import { useT } from '../lib/i18n'
 import GameCard from '../components/GameCard'
 import FiltersBar from '../components/FiltersBar'
@@ -60,6 +60,7 @@ export default function HomePage() {
   const [filters, setFilters] = useState<SearchFilters>({})
   const [page, setPage] = useState(1)
   const [previewGame, setPreviewGame] = useState<SteamGame | null>(null)
+  const [jumpInput, setJumpInput] = useState('')
   const itemsPerPage = catalog.itemsPerPage || 96
 
   useEffect(() => {
@@ -134,10 +135,7 @@ export default function HomePage() {
   const allGames = useMemo(() => {
     let list: SteamGame[] = q
       ? STEAM_FEATURED_GAMES.filter(
-          (g) =>
-            g.name.toLowerCase().includes(q) ||
-            g.genres.some((gn) => gn.description.toLowerCase().includes(q)) ||
-            g.developers.some((d) => d.toLowerCase().includes(q)),
+          (g) => matchesGameQuery(g, q),
         )
       : STEAM_FEATURED_GAMES
 
@@ -345,7 +343,15 @@ export default function HomePage() {
             ))}
           </div>
           {totalPages > 1 && (
-            <div className="mt-4 flex items-center justify-center gap-3">
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+              <button
+                onClick={() => setPage(1)}
+                className="rounded-lg border border-white/10 px-2.5 py-2 text-xs text-white/70 transition hover:bg-steam-accent/20 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+                disabled={safePage <= 1}
+                aria-label="First page"
+              >
+                «
+              </button>
               <button
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 className="rounded-lg border border-white/10 px-3 py-2 text-xs text-white/70 transition hover:bg-steam-accent/20 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
@@ -353,13 +359,49 @@ export default function HomePage() {
               >
                 ← {t.previous}
               </button>
-              <span className="text-xs text-white/50">{t.pageOf(safePage, totalPages)}</span>
+              <span className="px-1 text-xs text-white/50">{t.pageOf(safePage, totalPages)}</span>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  const num = Math.floor(Number(jumpInput))
+                  if (Number.isFinite(num) && num >= 1) {
+                    setPage(Math.min(totalPages, num))
+                    setJumpInput('')
+                  }
+                }}
+                className="flex items-center gap-1"
+              >
+                <input
+                  type="number"
+                  min={1}
+                  max={totalPages}
+                  value={jumpInput}
+                  onChange={(e) => setJumpInput(e.target.value)}
+                  placeholder="#"
+                  aria-label="Jump to page"
+                  className="w-16 rounded-lg border border-white/10 bg-steam-dark px-2 py-1.5 text-center text-xs text-white placeholder-white/30 outline-none focus:border-steam-blue"
+                />
+                <button
+                  type="submit"
+                  className="rounded-lg border border-white/10 px-2 py-1.5 text-xs text-white/70 transition hover:border-steam-blue/50 hover:text-white"
+                >
+                  Go
+                </button>
+              </form>
               <button
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                 className="rounded-lg bg-steam-accent px-3 py-2 text-xs font-semibold text-white transition hover:bg-steam-blue disabled:cursor-not-allowed disabled:opacity-40"
                 disabled={safePage >= totalPages}
               >
                 {t.next} →
+              </button>
+              <button
+                onClick={() => setPage(totalPages)}
+                className="rounded-lg border border-white/10 px-2.5 py-2 text-xs text-white/70 transition hover:bg-steam-accent/20 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+                disabled={safePage >= totalPages}
+                aria-label="Last page"
+              >
+                »
               </button>
             </div>
           )}

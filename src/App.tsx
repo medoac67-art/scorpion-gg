@@ -121,7 +121,7 @@ export default function App() {
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-4 gap-y-1">
           <span>
             {site.siteTitle || 'Scorpion GG'}
-            {site.author ? ` · ${t.by} ${site.author}` : ''} · v5.0 · {t.localCatalog}
+            {site.author ? ` · ${t.by} ${site.author}` : ''} · v5.2 · {t.localCatalog}
           </span>
           <Link to="/changelog" className="hover:text-steam-blue">
             {t.changelog}

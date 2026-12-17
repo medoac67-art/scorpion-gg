@@ -484,7 +484,7 @@ export default function SettingsPage({ onReplayTour }: { onReplayTour?: () => vo
                 </select>
               </Field>
             </div>
-            <Field label="Items Per Page" hint="Max 96 games per page">
+            <Field label="Items Per Page" hint="Max 288 games per page">
               <select
                 className={`${selectClass} w-full`}
                 value={settings.catalog.itemsPerPage}
@@ -498,6 +498,9 @@ export default function SettingsPage({ onReplayTour }: { onReplayTour?: () => vo
                 <option value="48">48</option>
                 <option value="72">72</option>
                 <option value="96">96</option>
+                <option value="144">144</option>
+                <option value="192">192</option>
+                <option value="288">288</option>
               </select>
             </Field>
             <Field

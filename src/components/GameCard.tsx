@@ -6,6 +6,7 @@ import { useLibrary } from '../store/useLibrary'
 import { useT } from '../lib/i18n'
 import { formatUsdCents, type CurrencyCode } from '../lib/currency'
 import { playHeartSound } from '../lib/soundFx'
+import { steamCapsuleUrl } from '../lib/steamApi'
 import { Eye, Heart, Star, ThumbsUp } from 'lucide-react'
 
 function priceBadge(game: SteamGame, freeLabel: string, currency: CurrencyCode) {
@@ -42,7 +43,7 @@ export default function GameCard({
   view?: SettingsState['display']['cardView']
   onQuickPreview?: (game: SteamGame) => void
 }) {
-  const [imgError, setImgError] = useState(false)
+  const [imgStage, setImgStage] = useState<0 | 1 | 2>(0)
   const showMetacritic = useSettings((s) => s.display.showMetacritic)
   const showRecommendations = useSettings((s) => s.display.showRecommendations)
   const lang = useSettings((s) => s.site.language)
@@ -50,7 +51,8 @@ export default function GameCard({
   const t = useT(lang)
   const saved = useLibrary((s) => s.wishlist.includes(game.steam_appid))
   const toggleWishlist = useLibrary((s) => s.toggleWishlist)
-  const showImg = !imgError
+  const imgSrc = imgStage === 0 ? game.header_image : steamCapsuleUrl(game.steam_appid)
+  const showImg = imgStage < 2
 
   const handleHeart = (e: React.MouseEvent) => {
     e.preventDefault()
@@ -74,10 +76,10 @@ export default function GameCard({
         <div className="relative h-16 w-28 shrink-0 overflow-hidden rounded bg-steam-dark sm:h-20 sm:w-36">
           {showImg ? (
             <img
-              src={game.header_image}
+              src={imgSrc}
               alt={game.name}
               loading="lazy"
-              onError={() => setImgError(true)}
+              onError={() => setImgStage((s) => (s === 0 ? 1 : 2))}
               className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
             />
           ) : (
@@ -154,10 +156,10 @@ export default function GameCard({
       <div className={`relative overflow-hidden bg-steam-dark ${isCompact ? 'aspect-[16/9]' : 'aspect-[4/3]'}`}>
         {showImg && (
           <img
-            src={game.header_image}
+            src={imgSrc}
             alt={game.name}
             loading="lazy"
-            onError={() => setImgError(true)}
+            onError={() => setImgStage((s) => (s === 0 ? 1 : 2))}
             className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
           />
         )}

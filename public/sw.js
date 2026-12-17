@@ -1,4 +1,4 @@
-const CACHE_NAME = 'scorpion-gg-v5'
+const CACHE_NAME = 'scorpion-gg-v5.2'
 const STATIC_ASSETS = [
   '/',
   '/index.html',

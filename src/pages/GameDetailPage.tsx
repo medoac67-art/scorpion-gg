@@ -3,8 +3,7 @@ import {
   STEAM_FEATURED_GAMES,
   getSteamGame,
   getSteamGameByName,
-  steamStoreUrl,
-  steamSearchUrl,
+  steamCapsuleUrl,
 } from '../lib/steamApi'
 import { useSettings } from '../store/useSettings'
 import { useLibrary } from '../store/useLibrary'
@@ -21,7 +20,6 @@ import {
   Calendar,
   Users,
   Building2,
-  ExternalLink,
   Cpu,
   Heart,
   CheckCircle2,
@@ -46,7 +44,7 @@ export default function GameDetailPage() {
   const wishlist = useLibrary((s) => s.wishlist)
   const toggleWishlist = useLibrary((s) => s.toggleWishlist)
   const pcSpecs = useLibrary((s) => s.pcSpecs)
-  const [imgError, setImgError] = useState(false)
+  const [imgStage, setImgStage] = useState<0 | 1 | 2>(0)
   const [copiedSpecs, setCopiedSpecs] = useState(false)
 
   const similarGames = useMemo(() => {
@@ -71,14 +69,7 @@ export default function GameDetailPage() {
           >
             {t.backToStore}
           </Link>
-          <a
-            href={steamSearchUrl('')}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center gap-1.5 rounded-lg bg-white/5 px-4 py-2 text-sm font-semibold text-white/70 transition hover:bg-white/10"
-          >
-            <ExternalLink className="h-4 w-4" /> {t.searchSteam}
-          </a>
+
         </div>
       </div>
     )
@@ -98,12 +89,12 @@ export default function GameDetailPage() {
       {/* Hero */}
       <div className="overflow-hidden rounded-xl border border-black/30">
         <div className="relative h-64 bg-steam-dark sm:h-80">
-          {!imgError ? (
+          {imgStage < 2 ? (
             <img
-              src={game.header_image}
+              src={imgStage === 0 ? game.header_image : steamCapsuleUrl(game.steam_appid)}
               alt={game.name}
               className="absolute inset-0 h-full w-full object-cover"
-              onError={() => setImgError(true)}
+              onError={() => setImgStage((s) => (s === 0 ? 1 : 2))}
             />
           ) : (
             <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-steam-card to-steam-bg p-6 text-2xl font-bold text-white/20">
@@ -202,14 +193,7 @@ export default function GameDetailPage() {
                 </span>
               </div>
             ) : null}
-            <a
-              href={steamStoreUrl(game.steam_appid)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center gap-1.5 text-xs text-white/50 transition hover:text-steam-blue"
-            >
-              <ExternalLink className="h-3.5 w-3.5" /> {t.viewOnSteam}
-            </a>
+
           </div>
         </div>
       </div>

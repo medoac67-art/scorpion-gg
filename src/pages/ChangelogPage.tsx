@@ -2,16 +2,37 @@ import { Sparkles } from 'lucide-react'
 
 const RELEASES = [
   {
-    version: 'v5.0',
+    version: 'v5.2',
     date: 'December 2026',
     badge: 'Latest',
     items: [
-      '22 languages & Arabic dialects (Moroccan, Algerian, Tunisian, Libyan, Syrian, Palestinian, Emirati, Saudi, Egyptian, MSA, US/UK English, FR, ES, PT, IT, RU, FA, HI, ZH, JA, KO).',
-      'New UI Theme Styles: Default, Classic Steam Theme, and Apple Glass UI (frosted translucent cards).',
-      'Icon Pack Switcher: Default, Lucide, Windows, macOS, Steam Deck, and Ubuntu.',
-      'Onboarding Tour, Rotating Announcements bar, Changelog, About page, Back to Top button.',
-      'Multi-tag Genre filters, Release Year & Storage Size filters, Quick Mac/Linux platform icon toggles.',
-      'Quick Preview modal, Screenshot fullscreen Lightbox, Copy Specs button, Print/PDF export, Keyboard Shortcuts help (?), and Open Graph meta tags.',
+      'Smart search now supports abbreviations and full series names (for example, searching GTA or Grand Theft Auto shows all entries).',
+      'Added Grand Theft Auto V Enhanced, GTA IV: The Complete Edition, San Andreas, Vice City, and GTA III.',
+      'Fixed search window scrolling so the page behind it stays locked and results fit cleanly inside the frame.',
+      'Simplified the About and Updates pages and removed external store links.',
+    ],
+  },
+  {
+    version: 'v5.1',
+    date: 'December 2026',
+    badge: 'Update',
+    items: [
+      'Fixed mismatched game titles and cover images.',
+      'Added automatic fallback covers when an image fails to load.',
+      'Improved resource feed matching and added a Refresh button.',
+      'Increased max games per page up to 288 with First, Last, and Jump-to-page controls.',
+    ],
+  },
+  {
+    version: 'v5.0',
+    date: 'December 2026',
+    badge: 'Major',
+    items: [
+      '22 languages and Arabic dialects.',
+      'New visual styles: Default, Classic Steam, and Apple Glass.',
+      'Icon pack switcher, Welcome Tour, Changelog, About page, and Back to Top button.',
+      'Multi-tag Genre, Release Year, Storage Size, and Mac/Linux quick filters.',
+      'Quick Preview, fullscreen Screenshot viewer, Copy Specs, Print view, and Keyboard Shortcuts.',
     ],
   },
   {
@@ -19,30 +40,10 @@ const RELEASES = [
     date: 'December 2026',
     badge: 'Major',
     items: [
-      'Runs on My PC filter, Price Range filter, On Sale Only filter, and Random Game Picker.',
-      'Instant Search Command Palette (Ctrl + K).',
-      'Purple Cyberpunk & Sunset Gold themes with matching Scorpion icons.',
-      'Light / Dark mode toggle, UI Scale (sm/md/lg), and Background Glow/Grid effects.',
-      'Currency Converter (USD / MAD / EUR) and Shareable Wishlist Link (/wishlist?ids=...).',
-    ],
-  },
-  {
-    version: 'v3.0',
-    date: 'December 2026',
-    badge: 'Update',
-    items: [
-      'Subtle Web Audio Sound FX (heart chimes, theme switch sparkle, toggle clicks).',
-      'Smooth page transitions, heart pop animations, and Focus Mode.',
-    ],
-  },
-  {
-    version: 'v2.0',
-    date: 'December 2026',
-    badge: 'Major',
-    items: [
-      'Wishlist page (/wishlist), Hero Slider, Hot Deals strip, Similar Games, PC Specs compatibility checker.',
-      'PWA installability (manifest.json + Service Worker) and Export/Import JSON backup.',
-      'Expanded catalog, mobile navigation bar, and themed 404 page.',
+      'Runs on My PC filter, Price Range, On Sale Only, and Random Game Picker.',
+      'Quick Search window (Ctrl + K).',
+      'Cyberpunk Purple and Sunset Gold themes.',
+      'Light and Dark modes, UI scale, background effects, currency switcher, and shareable wishlist links.',
     ],
   },
 ]
@@ -55,8 +56,8 @@ export default function ChangelogPage() {
           <Sparkles className="h-5 w-5" />
         </div>
         <div>
-          <h1 className="text-lg font-bold text-white">Changelog & News</h1>
-          <p className="text-xs text-white/45">Everything new in Scorpion GG</p>
+          <h1 className="text-lg font-bold text-white">Updates</h1>
+          <p className="text-xs text-white/45">What is new in Scorpion GG</p>
         </div>
       </div>
 

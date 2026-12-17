@@ -34,8 +34,8 @@ function g(
     id: appid,
     name,
     header_image: img,
-    short_description: `${name} — official Steam catalog entry with full details, screenshots and requirements.`,
-    detailed_description: `${name} is available on Steam. Explore the full storefront for screenshots, system requirements, reviews and pricing.`,
+    short_description: `${name} — details, screenshots and system requirements.`,
+    detailed_description: `${name} — screenshots, system requirements, reviews and pricing.`,
     developers: [''],
     publishers: [''],
     release_date: { coming_soon: false, date: '' },
@@ -124,7 +124,7 @@ export const STEAM_FEATURED_GAMES: SteamGame[] = [
       recommendations: { total: 2100000 },
       platforms: { windows: true, mac: true, linux: true },
     }),
-  g(578020, 'Brawlhalla', ['Free to Play', 'Action'],
+  g(291550, 'Brawlhalla', ['Free to Play', 'Action'],
     'OS: Windows 7 | Processor: Dual core | Memory: 2 GB RAM | Graphics: DirectX 9 | Storage: 1 GB',
     {
       developers: ['Blue Streak'], publishers: ['Blue Mammoth'],
@@ -133,7 +133,7 @@ export const STEAM_FEATURED_GAMES: SteamGame[] = [
       is_free: true,
       recommendations: { total: 340000 },
     }),
-  g(359550, 'Path of Exile', ['RPG', 'Action', 'Free to Play'],
+  g(238960, 'Path of Exile', ['RPG', 'Action', 'Free to Play'],
     'OS: Windows 7 64-bit | Processor: Intel i3 / AMD FX-6300 | Memory: 4 GB RAM | Graphics: NVIDIA GTX 460 / AMD R7 250 | Storage: 20 GB',
     {
       developers: ['Grinding Gear Games'], publishers: ['Grinding Gear Games'],
@@ -144,7 +144,7 @@ export const STEAM_FEATURED_GAMES: SteamGame[] = [
       recommendations: { total: 420000 },
     }),
   // === Shooters ===
-  g(3068400, 'Black Myth: Wukong', ['Action', 'Adventure', 'RPG'],
+  g(2358720, 'Black Myth: Wukong', ['Action', 'Adventure', 'RPG'],
     'OS: Windows 10 64-bit | Processor: Intel i5-8400 / AMD Ryzen 5 1600 | Memory: 16 GB RAM | Graphics: NVIDIA GTX 1080 / AMD RX 5700 | Storage: 130 GB',
     {
       developers: ['Game Science'], publishers: ['TiMi Studio Group'],
@@ -154,7 +154,7 @@ export const STEAM_FEATURED_GAMES: SteamGame[] = [
       metacritic: { score: 81, url: 'https://www.metacritic.com/game/pc/black-myth-wukong' },
       recommendations: { total: 310000 },
     }),
-  g(381210, 'Destiny 2', ['FPS', 'Action', 'Free to Play'],
+  g(1085660, 'Destiny 2', ['FPS', 'Action', 'Free to Play'],
     'OS: Windows 7/10 64-bit | Processor: Intel i3-3250 / AMD FX-4350 | Memory: 6 GB RAM | Graphics: NVIDIA GTX 660 / AMD HD 7850 | Storage: 105 GB',
     {
       developers: ['Bungie'], publishers: ['Bungie'],
@@ -164,18 +164,18 @@ export const STEAM_FEATURED_GAMES: SteamGame[] = [
       metacritic: { score: 83, url: 'https://www.metacritic.com/game/pc/destiny-2' },
       recommendations: { total: 390000 },
     }),
-  g(1138050, 'Escape from Tarkov', ['FPS', 'Survival', 'Shooter'],
+  g(3932890, 'Escape from Tarkov', ['FPS', 'Survival', 'Shooter'],
     'OS: Windows 10 | Processor: Intel i5-6600 / AMD Ryzen 5 1600 | Memory: 8 GB RAM | Graphics: NVIDIA GTX 1060 / AMD RX 570 | Storage: 100 GB',
     {
       developers: ['Battlestate Games'], publishers: ['Battlestate Games'],
-      release_date: { coming_soon: true, date: 'Coming soon' },
+      release_date: { coming_soon: false, date: '15 Nov, 2025' },
       short_description: 'Escape the Zone, manage your character and resources in a brutal high-stakes extraction shooter.',
       price_overview: { currency: 'USD', initial: 4499, final: 2699, discount_percent: 40, display: '$26.99' },
       metacritic: { score: 91, url: 'https://www.metacritic.com/game/pc/escape-from-tarkov' },
       recommendations: { total: 520000 },
     }),
   // === Soulslikes / action RPGs ===
-  g(271590, 'Dark Souls III', ['Action', 'RPG'],
+  g(374320, 'Dark Souls III', ['Action', 'RPG'],
     'OS: Windows 7/10 64-bit | Processor: Intel i3-8100 / AMD FX-6350 | Memory: 4 GB RAM | Graphics: NVIDIA GTX 760 / AMD R7 380 | Storage: 30 GB',
     {
       developers: ['FromSoftware, Inc.'], publishers: ['Bandai Namco Entertainment'],
@@ -185,7 +185,7 @@ export const STEAM_FEATURED_GAMES: SteamGame[] = [
       metacritic: { score: 90, url: 'https://www.metacritic.com/game/pc/dark-souls-3' },
       recommendations: { total: 420000 },
     }),
-  g(893000, 'Hades', ['Action', 'RPG', 'Indie'],
+  g(1145360, 'Hades', ['Action', 'RPG', 'Indie'],
     'OS: Windows 7 64-bit | Processor: Intel Core 2 Duo 2.4GHz | Memory: 4 GB RAM | Graphics: NVIDIA 9800GT / AMD HD 5570 | Storage: 5 GB',
     {
       developers: ['Supergiant Games'], publishers: ['Supergiant Games'],
@@ -196,7 +196,7 @@ export const STEAM_FEATURED_GAMES: SteamGame[] = [
       recommendations: { total: 680000 },
       platforms: { windows: true, mac: true, linux: true },
     }),
-  g(1145350, 'Valheim', ['Survival', 'Action', 'Open World'],
+  g(892970, 'Valheim', ['Survival', 'Action', 'Open World'],
     'OS: Windows 10 64-bit | Processor: Intel i5-7600 / AMD Ryzen 5 1600 | Memory: 8 GB RAM | Graphics: NVIDIA GTX 1060 / AMD RX 570 | Storage: 2 GB',
     {
       developers: ['Hollow Point'], publishers: ['Hollow Point'],
@@ -217,19 +217,74 @@ export const STEAM_FEATURED_GAMES: SteamGame[] = [
       metacritic: { score: 93, url: 'https://www.metacritic.com/game/pc/the-witcher-3-wild-hunt' },
       recommendations: { total: 640000 },
     }),
-  g(427740, 'Genshin Impact', ['Action', 'RPG', 'Open World', 'Free to Play'],
-    'OS: Windows 7 64-bit | Processor: Intel i5 / AMD Ryzen 5 | Memory: 8 GB RAM | Graphics: NVIDIA GTX 1060 / AMD RX 560 | Storage: 30 GB',
+  g(271590, 'Grand Theft Auto V Legacy', ['Action', 'Open World', 'Adventure'],
+    'OS: Windows 10 64-bit | Processor: Intel Core i5 3470 / AMD X8 FX-8350 | Memory: 8 GB RAM | Graphics: NVIDIA GTX 660 2GB / AMD HD 7870 2GB | Storage: 120 GB',
     {
-      developers: ['HoYoverse'], publishers: ['HoYoverse'],
-      release_date: { coming_soon: false, date: '26 Sep, 2020' },
-      short_description: 'Genshin Impact is a vast open-world action-adventure where you explore a mystical continent called Teyvat.',
-      is_free: true,
-      metacritic: { score: 84, url: 'https://www.metacritic.com/game/pc/genshin-impact' },
-      recommendations: { total: 900000 },
-      platforms: { windows: true, mac: true, linux: true },
+      developers: ['Rockstar North'], publishers: ['Rockstar Games'],
+      release_date: { coming_soon: false, date: '14 Apr, 2015' },
+      short_description: 'Grand Theft Auto V Legacy for PC offers players the option to explore the award-winning world of Los Santos and Blaine County.',
+      price_overview: { currency: 'USD', initial: 2999, final: 1499, discount_percent: 50, display: '$14.99' },
+      metacritic: { score: 96, url: 'https://www.metacritic.com/game/pc/grand-theft-auto-v' },
+      recommendations: { total: 1750000 },
+      platforms: { windows: true, mac: false, linux: false },
+    }),
+  g(3240220, 'Grand Theft Auto V Enhanced', ['Action', 'Open World', 'Adventure'],
+    'OS: Windows 10 64-bit | Processor: Intel Core i7-4770 / AMD FX-9590 | Memory: 8 GB RAM | Graphics: NVIDIA GTX 1630 4GB / AMD RX 6400 4GB | Storage: 105 GB SSD',
+    {
+      developers: ['Rockstar North'], publishers: ['Rockstar Games'],
+      release_date: { coming_soon: false, date: '4 Mar, 2025' },
+      short_description: 'Experience Grand Theft Auto V Enhanced with upgraded visuals, faster loading and expanded Los Santos features.',
+      price_overview: { currency: 'USD', initial: 2999, final: 1499, discount_percent: 50, display: '$14.99' },
+      metacritic: { score: 92, url: '' },
+      recommendations: { total: 145000 },
+      platforms: { windows: true, mac: false, linux: false },
+    }),
+  g(12210, 'Grand Theft Auto IV: The Complete Edition', ['Action', 'Open World', 'Adventure'],
+    'OS: Windows 10 64-bit | Processor: Intel Core 2 Duo 1.8 GHz / AMD Athlon X2 64 2.4 GHz | Memory: 2 GB RAM | Graphics: NVIDIA 7900 / ATI X1900 256MB | Storage: 22 GB',
+    {
+      developers: ['Rockstar North'], publishers: ['Rockstar Games'],
+      release_date: { coming_soon: false, date: '24 Mar, 2020' },
+      short_description: 'Follow Niko Bellic in Liberty City in Grand Theft Auto IV plus Episodes from Liberty City.',
+      price_overview: { currency: 'USD', initial: 1999, final: 1999, discount_percent: 0, display: '$19.99' },
+      metacritic: { score: 90, url: '' },
+      recommendations: { total: 213000 },
+      platforms: { windows: true, mac: false, linux: false },
+    }),
+  g(1547000, 'Grand Theft Auto: San Andreas – The Definitive Edition', ['Action', 'Open World', 'Adventure'],
+    'OS: Windows 10 64-bit | Processor: Intel i5-6600K / AMD FX-6300 | Memory: 8 GB RAM | Graphics: NVIDIA GTX 760 2GB / AMD Radeon R9 280 3GB | Storage: 19 GB',
+    {
+      developers: ['Rockstar Games'], publishers: ['Rockstar Games'],
+      release_date: { coming_soon: false, date: '19 Jan, 2023' },
+      short_description: "Carl 'CJ' Johnson returns home to San Andreas to save his family and take control of the streets.",
+      price_overview: { currency: 'USD', initial: 5999, final: 5999, discount_percent: 0, display: '$59.99' },
+      metacritic: { score: 75, url: '' },
+      recommendations: { total: 18000 },
+      platforms: { windows: true, mac: false, linux: false },
+    }),
+  g(1546990, 'Grand Theft Auto: Vice City – The Definitive Edition', ['Action', 'Open World', 'Adventure'],
+    'OS: Windows 10 64-bit | Processor: Intel i5-6600K / AMD FX-6300 | Memory: 8 GB RAM | Graphics: NVIDIA GTX 760 2GB / AMD Radeon R9 280 3GB | Storage: 10 GB',
+    {
+      developers: ['Rockstar Games'], publishers: ['Rockstar Games'],
+      release_date: { coming_soon: false, date: '19 Jan, 2023' },
+      short_description: "Welcome to the 1980s. Tommy Vercetti's tale of betrayal and revenge in neon-soaked Vice City.",
+      price_overview: { currency: 'USD', initial: 5999, final: 5999, discount_percent: 0, display: '$59.99' },
+      metacritic: { score: 76, url: '' },
+      recommendations: { total: 10000 },
+      platforms: { windows: true, mac: false, linux: false },
+    }),
+  g(1546970, 'Grand Theft Auto III – The Definitive Edition', ['Action', 'Open World', 'Adventure'],
+    'OS: Windows 10 64-bit | Processor: Intel i5-6600K / AMD FX-6300 | Memory: 8 GB RAM | Graphics: NVIDIA GTX 760 2GB / AMD Radeon R9 280 3GB | Storage: 5 GB',
+    {
+      developers: ['Rockstar Games'], publishers: ['Rockstar Games'],
+      release_date: { coming_soon: false, date: '19 Jan, 2023' },
+      short_description: 'The open-world classic set in Liberty City returns with updated visuals and controls.',
+      price_overview: { currency: 'USD', initial: 5999, final: 5999, discount_percent: 0, display: '$59.99' },
+      metacritic: { score: 74, url: '' },
+      recommendations: { total: 8000 },
+      platforms: { windows: true, mac: false, linux: false },
     }),
   // === Sim / sandbox ===
-  g(1158150, 'Microsoft Flight Simulator', ['Simulation'],
+  g(1250410, 'Microsoft Flight Simulator (2020)', ['Simulation'],
     'OS: Windows 10 64-bit | Processor: Intel i5-8400 / AMD Ryzen 3 1200 | Memory: 16 GB RAM | Graphics: NVIDIA GTX 970 / AMD RX 570 | Storage: 50 GB',
     {
       developers: ['Xbox Game Studios'], publishers: ['Xbox Game Studios'],
@@ -239,7 +294,7 @@ export const STEAM_FEATURED_GAMES: SteamGame[] = [
       metacritic: { score: 89, url: 'https://www.metacritic.com/game/pc/microsoft-flight-simulator' },
       recommendations: { total: 280000 },
     }),
-  g(1245880, 'TerraTech', ['Sandbox', 'Survival', 'Action'],
+  g(285920, 'TerraTech', ['Sandbox', 'Survival', 'Action'],
     'OS: Windows 7 | Processor: Intel i5 / AMD Ryzen 5 | Memory: 8 GB RAM | Graphics: NVIDIA GTX 950 / AMD R9 380 | Storage: 2 GB',
     {
       developers: ['Dovetail Games'], publishers: ['Dovetail Games'],
@@ -248,7 +303,7 @@ export const STEAM_FEATURED_GAMES: SteamGame[] = [
       price_overview: { currency: 'USD', initial: 2499, final: 1749, discount_percent: 30, display: '$17.49' },
       recommendations: { total: 90000 },
     }),
-  g(22290, 'Space Engine', ['Simulation', 'Sandbox'],
+  g(314650, 'SpaceEngine', ['Simulation', 'Sandbox'],
     'OS: Windows 10 64-bit | Processor: Intel i3 / AMD FX-6350 | Memory: 4 GB RAM | Graphics: NVIDIA 570 / AMD HD 6790 | Storage: 1 GB',
     {
       developers: ['Space Engine'], publishers: ['Space Engine'],
@@ -258,7 +313,7 @@ export const STEAM_FEATURED_GAMES: SteamGame[] = [
       recommendations: { total: 260000 },
     }),
   // === Racing / sports ===
-  g(2177530, 'F1 2024', ['Racing', 'Sports'],
+  g(2488620, 'F1 24', ['Racing', 'Sports'],
     'OS: Windows 10 | Processor: Intel i5-6600K / AMD Ryzen 5 1600 | Memory: 8 GB RAM | Graphics: NVIDIA GTX 1080 / AMD RX 5700 | Storage: 70 GB',
     {
       developers: ['Codemasters'], publishers: ['EA Sports'],
@@ -268,7 +323,7 @@ export const STEAM_FEATURED_GAMES: SteamGame[] = [
       metacritic: { score: 88, url: 'https://www.metacritic.com/game/pc/f1-2024' },
       recommendations: { total: 120000 },
     }),
-  g(3001500, 'EA Sports FC 25', ['Sports'],
+  g(2669320, 'EA Sports FC 25', ['Sports'],
     'OS: Windows 10 | Processor: Intel i3-4340 / AMD Ryzen 3 1200 | Memory: 4 GB RAM | Graphics: NVIDIA GTX 450 / AMD Radeon R7 | Storage: 50 GB',
     {
       developers: ['EA Canada'], publishers: ['EA Sports'],
@@ -279,7 +334,7 @@ export const STEAM_FEATURED_GAMES: SteamGame[] = [
       recommendations: { total: 250000 },
     }),
   // === Indie / roguelike ===
-  g(647040, 'Hollow Knight', ['Indie', 'Action', 'Adventure'],
+  g(367520, 'Hollow Knight', ['Indie', 'Action', 'Adventure'],
     'OS: Windows 7 | Processor: Intel Core 2 Duo / AMD Athlon 64 | Memory: 4 GB RAM | Graphics: Intel 4000 Series / AMD R7 | Storage: 500 MB',
     {
       developers: ['Team Cherry'], publishers: ['Team Cherry'],
@@ -290,7 +345,7 @@ export const STEAM_FEATURED_GAMES: SteamGame[] = [
       recommendations: { total: 580000 },
       platforms: { windows: true, mac: true, linux: true },
     }),
-  g(1151340, 'Cult of the Lamb', ['Action', 'Indie', 'Survival'],
+  g(1313140, 'Cult of the Lamb', ['Action', 'Indie', 'Survival'],
     'OS: Windows 10 | Processor: Intel i5 / AMD Ryzen 5 | Memory: 8 GB RAM | Graphics: NVIDIA GTX 1060 / AMD RX 570 | Storage: 5 GB',
     {
       developers: ['Massive Chameleon'], publishers: ['Devolver Digital'],
@@ -300,7 +355,7 @@ export const STEAM_FEATURED_GAMES: SteamGame[] = [
       metacritic: { score: 88, url: 'https://www.metacritic.com/game/pc/cult-of-the-lamb' },
       recommendations: { total: 310000 },
     }),
-  g(1426940, 'No Man\'s Sky', ['Sandbox', 'Simulation', 'Adventure'],
+  g(275850, 'No Man\'s Sky', ['Sandbox', 'Simulation', 'Adventure'],
     'OS: Windows 10 | Processor: Intel i3 / AMD A8 | Memory: 4 GB RAM | Graphics: NVIDIA GTX 660 / AMD HD 7870 | Storage: 15 GB',
     {
       developers: ['Hello Games'], publishers: ['Hello Games'],
@@ -397,7 +452,7 @@ export const STEAM_FEATURED_GAMES: SteamGame[] = [
       recommendations: { total: 210000 },
     }),
   // === Horror ===
-  g(1290080, 'Lies of P', ['Action', 'RPG'],
+  g(1627720, 'Lies of P', ['Action', 'RPG'],
     'OS: Windows 10 64-bit | Processor: Intel i5-9400F / AMD Ryzen 5 3600 | Memory: 16 GB RAM | Graphics: NVIDIA GTX 1060 / AMD RX 580 | Storage: 50 GB',
     {
       developers: ['Round8 Studio'], publishers: ['Team17'],
@@ -409,17 +464,88 @@ export const STEAM_FEATURED_GAMES: SteamGame[] = [
     }),
 ]
 
-/** Search across the local catalog by name, genre, developer or tag. */
+const SEARCH_ALIASES: Record<string, string> = {
+  gta: 'grand theft auto',
+  gtav: 'grand theft auto v',
+  gta5: 'grand theft auto v',
+  gta4: 'grand theft auto iv',
+  gtaiv: 'grand theft auto iv',
+  gtasa: 'grand theft auto san andreas',
+  gtavc: 'grand theft auto vice city',
+  gta3: 'grand theft auto iii',
+  gtaiii: 'grand theft auto iii',
+  rdr: 'red dead redemption',
+  rdr2: 'red dead redemption 2',
+  cs2: 'counter strike 2',
+  csgo: 'counter strike 2',
+  ds3: 'dark souls iii',
+  bg3: 'baldurs gate 3',
+  poe: 'path of exile',
+  tf2: 'team fortress 2',
+  fh5: 'forza horizon 5',
+  msfs: 'microsoft flight simulator',
+  fc25: 'ea sports fc 25',
+  eft: 'escape from tarkov',
+  w3: 'witcher 3',
+}
+
+function normalizeSearch(s: string): string {
+  return s
+    .toLowerCase()
+    .replace(/['’]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+}
+
+function getAcronym(s: string): string {
+  return normalizeSearch(s)
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((w) => w[0])
+    .join('')
+}
+
+/** Smart game matcher supporting substrings, acronyms (e.g. GTA -> Grand Theft Auto), and aliases. */
+export function matchesGameQuery(game: SteamGame, rawQuery: string): boolean {
+  const qNorm = normalizeSearch(rawQuery)
+  if (!qNorm) return true
+  const expanded = SEARCH_ALIASES[qNorm] ?? qNorm
+  const romanMap: Record<string, string> = { '3': 'iii', '4': 'iv', '5': 'v', iii: '3', iv: '4', v: '5' }
+
+  const fields = [
+    game.name,
+    ...game.genres.map((gn) => gn.description),
+    ...game.developers,
+    ...game.publishers,
+  ]
+  const haystack = normalizeSearch(fields.join(' '))
+  const nameNorm = normalizeSearch(game.name)
+  const acronym = getAcronym(game.name)
+
+  if (haystack.includes(qNorm) || haystack.includes(expanded)) return true
+  if (qNorm.length >= 2 && acronym.startsWith(qNorm)) return true
+
+  const qTokens = expanded
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((tok) => SEARCH_ALIASES[tok] ?? tok)
+    .join(' ')
+    .split(/\s+/)
+    .filter(Boolean)
+
+  const hWords = haystack.split(/\s+/)
+  const hSet = new Set(hWords)
+  return qTokens.every((tok) => {
+    if (hSet.has(tok) || nameNorm.includes(tok)) return true
+    const alt = romanMap[tok]
+    return alt ? hSet.has(alt) : false
+  })
+}
+
+/** Search across the catalog by name, acronym, alias, genre, developer or publisher. */
 export function searchSteam(query: string): SteamGame[] {
-  const q = query.trim().toLowerCase()
-  if (!q) return STEAM_FEATURED_GAMES
-  return STEAM_FEATURED_GAMES.filter(
-    (g) =>
-      g.name.toLowerCase().includes(q) ||
-      g.genres.some((gn) => gn.description.toLowerCase().includes(q)) ||
-      g.developers.some((d) => d.toLowerCase().includes(q)) ||
-      g.publishers.some((p) => p.toLowerCase().includes(q)),
-  )
+  if (!query.trim()) return STEAM_FEATURED_GAMES
+  return STEAM_FEATURED_GAMES.filter((g) => matchesGameQuery(g, query))
 }
 
 /** Look up a game by Steam appid. Returns undefined if not in catalog. */
@@ -435,6 +561,10 @@ export function getSteamGameByName(name: string): SteamGame | undefined {
 }
 
 export const steamStoreUrl = (appid: number) => `https://store.steampowered.com/app/${appid}`
+export const steamCapsuleUrl = (appid: number) =>
+  `https://cdn.cloudflare.steamstatic.com/steam/apps/${appid}/capsule_616x353.jpg`
+export const steamTrailerSearchUrl = (name: string) =>
+  `https://www.youtube.com/results?search_query=${encodeURIComponent(name + ' official trailer')}`
 export const steamSearchUrl = (term: string) =>
   `https://store.steampowered.com/search/?term=${encodeURIComponent(term)}`
 

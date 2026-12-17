@@ -58,7 +58,7 @@ export const DEFAULT_SETTINGS: SettingsState = {
     tagline: 'Discover and browse the finest PC games',
     author: 'Scorpion GG',
     description:
-      'A keyless local catalog of popular PC games with prices, ratings, screenshots and system requirements.',
+      'Browse PC games with prices, ratings, screenshots and system requirements.',
     theme: 'default',
     uiThemeStyle: 'default',
     iconPack: 'default',
